@@ -3,3 +3,4 @@
 *.png binary
 *.bin binary
 *.pmtiles binary
+data/upstream/** -text

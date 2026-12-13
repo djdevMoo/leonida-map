@@ -18,6 +18,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Upstream data matches the lock
+        run: pnpm sync --check
+      - name: Data checks
+        run: pnpm check-data
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck

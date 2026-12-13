@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter web build && pnpm --recursive --parallel run dev",
-    "build": "pnpm --filter web run build && pnpm --filter worker run build",
+    "build": "node pipeline/build-index.ts && pnpm --filter web run build && pnpm --filter worker run build",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -16,6 +16,8 @@
     "typecheck": "tsc -p . && pnpm --recursive run typecheck",
     "size": "node pipeline/check-size.ts",
     "sync": "node pipeline/sync-upstream.ts",
+    "check-data": "node pipeline/check-data.ts",
+    "index": "node pipeline/build-index.ts",
     "graph": "node pipeline/build-graph.ts",
     "deploy": "pnpm build && pnpm --filter worker run deploy"
   },

@@ -4,7 +4,14 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/.wrangler/**', 'data/upstream/**', 'coverage/**'],
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/.wrangler/**',
+      'data/upstream/**',
+      'coverage/**',
+      'web/src/generated/**',
+    ],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
