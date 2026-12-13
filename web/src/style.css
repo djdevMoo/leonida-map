@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0e14;
+  --fg: #e6e9ef;
+  --muted: #8b93a7;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#map {
+  position: fixed;
+  inset: 0;
+}
+
+.credit {
+  position: fixed;
+  right: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.credit a {
+  color: inherit;
+}

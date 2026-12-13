@@ -1,0 +1,31 @@
+{
+  "name": "leonida-map",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter web build && pnpm --recursive --parallel run dev",
+    "build": "pnpm --filter web run build && pnpm --filter worker run build",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p . && pnpm --recursive run typecheck",
+    "size": "node pipeline/check-size.ts",
+    "sync": "node pipeline/sync-upstream.ts",
+    "graph": "node pipeline/build-graph.ts",
+    "deploy": "pnpm build && pnpm --filter worker run deploy"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}
