@@ -13,16 +13,20 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p . && pnpm --recursive run typecheck",
+    "typecheck": "tsc -p . && tsc -p e2e && pnpm --recursive run typecheck",
     "size": "node pipeline/check-size.ts",
     "sync": "node pipeline/sync-upstream.ts",
     "check-data": "node pipeline/check-data.ts",
     "index": "node pipeline/build-index.ts",
+    "tiles": "node pipeline/fetch-tiles.ts",
     "graph": "node pipeline/build-graph.ts",
-    "deploy": "pnpm build && pnpm --filter worker run deploy"
+    "deploy": "pnpm build && pnpm --filter worker run deploy",
+    "e2e": "playwright test",
+    "lighthouse": "node e2e/lighthouse.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "prettier": "3.10.2",

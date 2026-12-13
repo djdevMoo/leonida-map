@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUANT_MAX_ERROR } from './coords.ts';
-import { NO_AREA, PinFlag, decodePins, detailChunk, encodePins, pinX, pinY, type PinInput } from './pins.ts';
+import { NO_AREA, NO_ICON, PinFlag, decodePins, detailChunk, encodePins, pinX, pinY, type PinInput } from './pins.ts';
 
 const input: PinInput[] = [
   {
@@ -10,10 +10,20 @@ const input: PinInput[] = [
     kind: 'food',
     type: 'Nightclub',
     area: 'Port Gellhorn',
-    flags: PinFlag.community | PinFlag.screenshot,
+    icon: 'nightclub',
+    flags: PinFlag.community | PinFlag.ultimate,
   },
-  { id: 'safehouse-003', x: 344.7, y: 403.8, kind: 'safehouse', type: 'Safehouse', area: null, flags: 0 },
-  { id: 'card-x', x: 1024, y: 0, kind: 'card', type: 'Card', area: 'Vice City', flags: PinFlag.ultimate },
+  { id: 'safehouse-003', x: 344.7, y: 403.8, kind: 'safehouse', type: 'Safehouse', area: null, icon: null, flags: 0 },
+  {
+    id: 'card-x',
+    x: 1024,
+    y: 0,
+    kind: 'card',
+    type: 'Card',
+    area: 'Vice City',
+    icon: 'collectible-card',
+    flags: PinFlag.ultimate,
+  },
 ];
 
 describe('pins.bin', () => {
@@ -26,6 +36,7 @@ describe('pins.bin', () => {
       expect(pins.meta.kinds[pins.kind[i]!]).toBe(p.kind);
       expect(pins.meta.types[pins.type[i]!]).toBe(p.type);
       expect(pins.area[i] === NO_AREA ? null : pins.meta.areas[pins.area[i]!]).toBe(p.area);
+      expect(pins.icon[i] === NO_ICON ? null : pins.meta.icons[pins.icon[i]!]).toBe(p.icon);
       expect(pins.flags[i]).toBe(p.flags);
       expect(Math.abs(pinX(pins, i) - p.x)).toBeLessThanOrEqual(QUANT_MAX_ERROR + 1e-9);
       expect(Math.abs(pinY(pins, i) - p.y)).toBeLessThanOrEqual(QUANT_MAX_ERROR + 1e-9);

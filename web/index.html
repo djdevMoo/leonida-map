@@ -2,20 +2,41 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#0b0e14" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Leonida Map</title>
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="map" aria-label="Map of Leonida"></main>
-    <footer class="credit">
-      Map data from
-      <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map (fbritoferreira)</a
-      >,
-      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
-    </footer>
+    <div id="app">
+      <div id="map" role="application" aria-label="Map of Leonida"></div>
+      <aside class="panel" data-snap="peek" aria-label="Search and filters">
+        <div class="grip" aria-hidden="true"></div>
+        <div class="bar">
+          <span class="bar-icon" aria-hidden="true">⌕</span>
+          <input
+            id="q"
+            type="search"
+            placeholder="Search Leonida"
+            autocomplete="off"
+            enterkeyhint="search"
+            aria-label="Search locations"
+          />
+        </div>
+        <div class="panel-scroll"><div class="view"></div></div>
+      </aside>
+      <footer class="credit">
+        Map data from
+        <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener"
+          >Open GTA 6 Map (fbritoferreira)</a
+        >,
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+      </footer>
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

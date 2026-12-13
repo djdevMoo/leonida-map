@@ -34,4 +34,27 @@ Date, decision, why. Keep it short.
   per first popup. At 32 units it's 22 KB, across 170 chunks.
 - **2026-12-13: The search index holds names plus an inverted index of description words** not already in the name.
   It's 138 KB of the 150 KB budget. If phase 2 needs headroom, binary varint postings are the next step.
+- **2026-12-13: Base map is upstream's PMTiles, night and day.** `pnpm tiles` downloads the two archives (124 MB)
+  from upstream's `tiles` release into `data/tiles/` (gitignored); `data/tiles.lock.json` pins their sha256. In
+  dev and `vite preview` a small middleware serves them with Range support. In production they go to R2 (phase 4).
+- **2026-12-13: Projection constants come from the PMTiles header**, not upstream's app code: a 8192-unit square
+  world, offset 3072, 512 px tiles, app zoom = MapLibre zoom − 4 (`shared/projection.ts`, tested).
+- **2026-12-13: Pin filters rebuild the clustered source's data, not layer filters.** The brief asks for layer
+  filter expressions, but a clustered source counts every point whatever the layer filter, so cluster numbers
+  would include hidden kinds. Rebuilding from the prebuilt feature array is a few ms; found state stays in
+  feature-state, so marking found doesn't rebuild anything.
+- **2026-12-13: Pin icons are upstream's WebP pins.** Kinds without their own icon use a keyword stand-in
+  (card → collectible card), then the most-used icon of their group; 248 pins get a plain coloured badge.
+  Community entries get a dashed ring (icons) or a hollow dot (far zoom). Images are drawn on demand.
+- **2026-12-13: No screenshots on locations.** Upstream's screenshots are often inaccurate and only some
+  locations have one, so the app doesn't show them (the owner's call). Other map sites' images aren't an option: their
+  terms forbid scraping. The `screenshot` field stays in `data/upstream/` but isn't built or served; pin flag bit 4
+  is free.
+- **2026-12-13: `pins.bin` ships pre-gzipped.** Cloudflare doesn't compress `application/octet-stream`, so the raw
+  228 KB would go over the wire. The client unpacks it with `DecompressionStream` (64 KB on the wire).
+- **2026-12-13: Playwright drives the acceptance checks** (`pnpm e2e`, against `vite preview`). Not in CI yet:
+  it needs the 124 MB of tiles. Lighthouse runs through Playwright's Chromium (`pnpm lighthouse`), because its own
+  launcher fails on this Windows machine.
+- **2026-12-13: Lighthouse mobile ≥ 95 isn't reachable with MapLibre on a first visit.** See the phase 2 report:
+  MapLibre's 444 KB (main + worker) and its start-up work set the floor. Our own code is 27 KB with one 90 ms task.
 - **Open: metres per game unit.** Assumed 1 m (so 1 map unit = 32 m). Confirm in game before trusting distances.

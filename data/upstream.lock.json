@@ -46,6 +46,314 @@
     "removed.json": {
       "sha256": "6f56dd9e30b101efbcfc60126ef7af8c2974b01ebe76b23040c2d11801db151d",
       "bytes": 9842
+    },
+    "icons/pins/ahol-street-art.webp": {
+      "sha256": "868f337c564acb59f3db6886d01ced9b5baa605601de46fef5329f894744e64c",
+      "bytes": 1518
+    },
+    "icons/pins/ammu-nation.webp": {
+      "sha256": "c72d225a38658937715ffa74c84c96e3d6970f345f37e345523deabddd46ffd7",
+      "bytes": 1636
+    },
+    "icons/pins/arcade.webp": {
+      "sha256": "965eb0e568f5ca903137bfc4e16971a6d105032bd65f141dec12ff4cf323164e",
+      "bytes": 1792
+    },
+    "icons/pins/atm.webp": {
+      "sha256": "c2f12b8737f4de6a75ec8c3f471c93ebd5762e47106bd94c30f13a9244047b72",
+      "bytes": 1768
+    },
+    "icons/pins/bank.webp": {
+      "sha256": "c28100d6057b06c2d12f676976b478b1139434f1ee854b1dba1fd389b6114bde",
+      "bytes": 2010
+    },
+    "icons/pins/bar.webp": {
+      "sha256": "9d3a00432cb4fed935508eb2f23dcdcd74a85c027e836d33adf454714ba20a1f",
+      "bytes": 1658
+    },
+    "icons/pins/base-jump.webp": {
+      "sha256": "13c4e5c383114d109a940af36eb096a18eba756f56aeaf53e513c5ec43f5be9b",
+      "bytes": 2030
+    },
+    "icons/pins/basketball.webp": {
+      "sha256": "0de126ab707c3d92c0bda7c53192161d329ed945f60e11b6180f6dfe34423c56",
+      "bytes": 1942
+    },
+    "icons/pins/book-swap.webp": {
+      "sha256": "f0001b59b3c45d43882f6dc3d94d6b451b7c584639fe5a6b05c047cc8cf2ed1c",
+      "bytes": 1668
+    },
+    "icons/pins/bus-stop.webp": {
+      "sha256": "9fc11b03f0a18022562d984bdb3c5fb47532916a092d2fd03940b1647c17b77b",
+      "bytes": 2198
+    },
+    "icons/pins/car-meet.webp": {
+      "sha256": "d986dfeda689b9783037502231faba0c7d7d2f47228dec3db090f59d6d2475a6",
+      "bytes": 1562
+    },
+    "icons/pins/car-wash.webp": {
+      "sha256": "4dfdde3f196183a057ab24afbb9fa3765875a529cbfd44488da68f6ee677ac96",
+      "bytes": 1896
+    },
+    "icons/pins/cinema.webp": {
+      "sha256": "a737b58893ab7160ec0f508d140bdd3a555a6716b9e6b120a7c2578f51647572",
+      "bytes": 1434
+    },
+    "icons/pins/clothing.webp": {
+      "sha256": "89ce186c6e0d9af3e497a1d58a9b468858618f963f72ae2b9540ff6fd29b1db4",
+      "bytes": 1684
+    },
+    "icons/pins/collectible-card.webp": {
+      "sha256": "6957d2385adb3cac72d641facfdb4e70a797866e8038a5bab2cef0f94c0b04d2",
+      "bytes": 1606
+    },
+    "icons/pins/convenience-store.webp": {
+      "sha256": "a1d6c99c8b6292a0b1e7c3d08b82a7bcdff2913590d8749d19e85023729a59ff",
+      "bytes": 1894
+    },
+    "icons/pins/drone-race.webp": {
+      "sha256": "f0089c38cf5d574c38125989a325e2b83ef04a634793890c7ac36a4f997d2af7",
+      "bytes": 2008
+    },
+    "icons/pins/easter-egg.webp": {
+      "sha256": "b1a7ae5c44155a55d806f0d13c3b27341fc3d8a8bff5711158ce50b013cf12c4",
+      "bytes": 1428
+    },
+    "icons/pins/electronics.webp": {
+      "sha256": "3cacf1ace1c704b24b3c43825159172a38f7ccea0f5873bb09b3d5ccc4c88ac2",
+      "bytes": 1754
+    },
+    "icons/pins/ev-charger.webp": {
+      "sha256": "f9a5e5d6a521bf957f7a9c2031433446aba3bd298cfce68faa25269a8dcac5d0",
+      "bytes": 1896
+    },
+    "icons/pins/fence.webp": {
+      "sha256": "a9690ac72e1388f56cd599b2743a2f765206c17478c4ce9f36b85bcbe11f20cb",
+      "bytes": 2036
+    },
+    "icons/pins/fire-station.webp": {
+      "sha256": "76fbec380a279550a0d6cb91bd73b95dd3ddca4e053c1581ae5dcd78e448e353",
+      "bytes": 1680
+    },
+    "icons/pins/fishing.webp": {
+      "sha256": "e047ef85c3c3eb5b90e9adfe71df2311910a63cbecdef4db4ca517a78311a06a",
+      "bytes": 1482
+    },
+    "icons/pins/footwear.webp": {
+      "sha256": "35e79da18781011f22cfce2483d88e8c6ce7f0ae98edf70b114b9c6388647450",
+      "bytes": 1682
+    },
+    "icons/pins/gang-operation.webp": {
+      "sha256": "40dd6120bf30f0c02c00a59869dfdecae0af7fbfb9044b3226350515c0ee2a3a",
+      "bytes": 2090
+    },
+    "icons/pins/garage.webp": {
+      "sha256": "28e728f3291ba22e8d55eedddafbe71869f1ca6b07fc88f64670ff8b05ce29d3",
+      "bytes": 1908
+    },
+    "icons/pins/gas-station.webp": {
+      "sha256": "7cdd606dfea21f612351c7b02a4116e810121960e99b261d20a4510b0d26ba68",
+      "bytes": 1636
+    },
+    "icons/pins/golf.webp": {
+      "sha256": "ec335fe7869550e42b0d6399d6f56e4cf752c366fbc519728c295ccb1358e650",
+      "bytes": 1742
+    },
+    "icons/pins/gym.webp": {
+      "sha256": "aa51a2c8e9c121078af4e0850226ee22f7ee54819fc5932a2897b2c698b8cc0d",
+      "bytes": 1746
+    },
+    "icons/pins/haircut.webp": {
+      "sha256": "8fea5ead43b4e9c84ea27a8682bc53697628dfc9b4ddf3a118e8cf10e8436543",
+      "bytes": 1906
+    },
+    "icons/pins/helipad.webp": {
+      "sha256": "aefb28f2ccfa8c722827e37a0d4119e6545e975e1c4b5c04c13834e64abadef8",
+      "bytes": 1894
+    },
+    "icons/pins/hidden-package.webp": {
+      "sha256": "7d757f4f13fe79b8a9cb14e812c98a63e783308e912bfefa89e1057ee578ce11",
+      "bytes": 1468
+    },
+    "icons/pins/hospital.webp": {
+      "sha256": "53d955e9872b9876bccdc01ad448271c004c64df0f38f2a64fc2fa31fa8a866b",
+      "bytes": 1748
+    },
+    "icons/pins/hunting.webp": {
+      "sha256": "0b5867af0c2e50f46d253d3cd448641b587ad8a64a4ad11e7e0accc15a034bc1",
+      "bytes": 2034
+    },
+    "icons/pins/kitty-litter-lab.webp": {
+      "sha256": "de52609b3345fcdca019e23a5862655dcbb85729917c047fba68703c6407b937",
+      "bytes": 1592
+    },
+    "icons/pins/knife-flight.webp": {
+      "sha256": "a347f6a2f5e1e85fef7f675f547eb2dc913b1353d94a52bee1168e5336f99191",
+      "bytes": 1578
+    },
+    "icons/pins/landmark.webp": {
+      "sha256": "10204af3ac4a4e0904a4ae4361aea910ba6a90ea1a2abaa65cb4685f1eaab004",
+      "bytes": 1514
+    },
+    "icons/pins/liquor-store.webp": {
+      "sha256": "29d24da3575cbc8fb9c840da962fabb34e3eff07d7bb864d401b1470822c967c",
+      "bytes": 1690
+    },
+    "icons/pins/luxury-watch.webp": {
+      "sha256": "cb6322108e75b5a564342ac14b112d55e45e043efab5a4145d79e2ae20951b2a",
+      "bytes": 1636
+    },
+    "icons/pins/magazine.webp": {
+      "sha256": "e59ab8022a89482770c396702793e3620dbe530f078de0d061a99e1dbc15e30b",
+      "bytes": 1708
+    },
+    "icons/pins/marina.webp": {
+      "sha256": "e5659189c83a5e0e1329ffa07f1c25f221f4c92f1e5eb78f120a377a8504361a",
+      "bytes": 2014
+    },
+    "icons/pins/message-bottle.webp": {
+      "sha256": "adc1cff72a2463bc50669b12011ca502ebc78697e59668ccc2be92433dbdc2d6",
+      "bytes": 1738
+    },
+    "icons/pins/meteorite.webp": {
+      "sha256": "1f9fedf389b69d8c86c08c00d884a4ce02a951599b596a1c6507773ef8ab2857",
+      "bytes": 1980
+    },
+    "icons/pins/mini-golf.webp": {
+      "sha256": "ec335fe7869550e42b0d6399d6f56e4cf752c366fbc519728c295ccb1358e650",
+      "bytes": 1742
+    },
+    "icons/pins/mural.webp": {
+      "sha256": "cb90545564afc1f965995ace4f49cf5ca5c6875c358815c8ed7d87f0b927626c",
+      "bytes": 1892
+    },
+    "icons/pins/nightclub.webp": {
+      "sha256": "f059e3fab92c81297a106931d630dfc680726af4d55f1e28a90893981d28e26a",
+      "bytes": 1822
+    },
+    "icons/pins/pay-n-spray.webp": {
+      "sha256": "f3c0ea9a8c1991c1f509d9ec2fdf5a4ffab2998642963d3ea3162ccf857adc69",
+      "bytes": 1702
+    },
+    "icons/pins/payday-loan.webp": {
+      "sha256": "6ad1b0c2ecd0360c2c0b2c7c65fca013715b2da15753d5eca6db62c2e7c4a066",
+      "bytes": 2024
+    },
+    "icons/pins/playlist.webp": {
+      "sha256": "5bf39c6fd505a6b7448eca45145eaa278896535bd7add35e8d0233a8db76c239",
+      "bytes": 1544
+    },
+    "icons/pins/police-station.webp": {
+      "sha256": "414fbcd696d95f29918b265ade1460146cd1be3cf1bdd6a92b83e809481788a3",
+      "bytes": 1802
+    },
+    "icons/pins/pool.webp": {
+      "sha256": "a310ef9ec31a6887f14975764ca34b03ad767d8f40e03c20e7a46a0c7b1beddb",
+      "bytes": 2074
+    },
+    "icons/pins/public-transport.webp": {
+      "sha256": "4dbf71caa374dd88708b93a66645b9c3925e05eca9d0bf9c0bfabdf9c241f05a",
+      "bytes": 1688
+    },
+    "icons/pins/race.webp": {
+      "sha256": "54b3b3b43ea182ebb3096e067a3d86c0069cd45c35ca630bdfcf2d6b4e1e7828",
+      "bytes": 1846
+    },
+    "icons/pins/random-event.webp": {
+      "sha256": "4462d789f9d6217ebfa2781fe354b0f55de118726adb453245d0e0c6673241bf",
+      "bytes": 1870
+    },
+    "icons/pins/safe.webp": {
+      "sha256": "620959595835055b93a349f5781b99bba5e5c30a2e0f49fe6b14cd0ff9e28e8b",
+      "bytes": 1364
+    },
+    "icons/pins/safehouse.webp": {
+      "sha256": "80a19531ee57e8d00ac2498cfb7a9008f5aa08862055ddcecd0c3d96c05079a5",
+      "bytes": 1808
+    },
+    "icons/pins/scoop-container.webp": {
+      "sha256": "9e9d35830a6a825f65a44b7ac47f936c85c9e9d59b764d55002272135232b951",
+      "bytes": 1868
+    },
+    "icons/pins/shooting-range.webp": {
+      "sha256": "be8f89564ebba065f5711178848761b2559945ca34917d69a709cf82e1b87255",
+      "bytes": 1662
+    },
+    "icons/pins/smash-n-grab.webp": {
+      "sha256": "9867926966ca40e23cee7d73a01b3a01ac7763bacf3d68d82fb87dccd7271827",
+      "bytes": 2064
+    },
+    "icons/pins/standout-vehicle.webp": {
+      "sha256": "588fc7203b46d9585dafa71b2c46c19c8188589e1233b1860db88b7c8bf03e18",
+      "bytes": 1562
+    },
+    "icons/pins/street-food.webp": {
+      "sha256": "9062768eb2b7078e1bcfaa601a17460949218a2ce9fc9ffc9071645b74267833",
+      "bytes": 1964
+    },
+    "icons/pins/stunt-jump.webp": {
+      "sha256": "50585a869e4d8712d572085bfee36077fff5fd932c9e6fb607d4a2b5e153fbbb",
+      "bytes": 1708
+    },
+    "icons/pins/tattoo.webp": {
+      "sha256": "db5e95d3779db590904746614e27741b01a382576473b8c4b40b85d1f5554b52",
+      "bytes": 1968
+    },
+    "icons/pins/towable-atm.webp": {
+      "sha256": "232a1c6fd09776799774809921a04b489088d991fddf3134bf16bbe5546be08f",
+      "bytes": 1544
+    },
+    "icons/pins/treasure.webp": {
+      "sha256": "c399ca217265cbbbb7ccc36e679b31012da4dc713d3636c1cbec18c009856e91",
+      "bytes": 1700
+    },
+    "icons/pins/under-the-bridge.webp": {
+      "sha256": "8fcffd3d5c3a6edb24110aa026053ec4a3e9d8401c9a93aa541ec2c1d3be7185",
+      "bytes": 1978
+    },
+    "icons/pins/vehicle-rental.webp": {
+      "sha256": "3d449404bd2db65d266fdeb03caae3dfc0a62e0fafee6a35d9ee281e6ee457d7",
+      "bytes": 1970
+    },
+    "icons/pins/vehicle-request.webp": {
+      "sha256": "32979c2333cc344ebb70134a4a957a203f4462b3a795e7c562753bb46ba60e21",
+      "bytes": 1598
+    },
+    "icons/pins/vehicle-spawn.webp": {
+      "sha256": "518228b1964e27cb2ef4eb0f4c2f31141c585993ce68a63dfcb0ed20565290df",
+      "bytes": 1784
+    },
+    "icons/pins/waink-curiosity.webp": {
+      "sha256": "58f4f9790cc72a2854a7bacad7b0b7746f43deec246101d0b2212867c001799c",
+      "bytes": 2014
+    },
+    "icons/pins/waink-landmark.webp": {
+      "sha256": "fcd50293a4e8b7539d7fbc10a561ce4b1f13ab9dffcc5019cc6c521f2769d8d6",
+      "bytes": 1996
+    },
+    "icons/pins/waink-noflusher.webp": {
+      "sha256": "df8fad38703aa85014b180f9968e841be995666a2740b3976dcc655e5d8739bf",
+      "bytes": 1640
+    },
+    "icons/pins/waink-sculpture.webp": {
+      "sha256": "3c2836b41b6882f7def671b19eb834dd411c5cf7217cff8bb0876e643fe47f9d",
+      "bytes": 1952
+    },
+    "icons/pins/weapon-spawn.webp": {
+      "sha256": "be2ffc1efd633c671f77a00422bfeae78f5aede4378fbc669403257af933404a",
+      "bytes": 1364
+    },
+    "icons/pins/wyman-car.webp": {
+      "sha256": "30a8e5135780f820577cc0ec0ec11246653587c8a41253233f65e638c43ca38f",
+      "bytes": 1500
+    },
+    "icons/pins/yellow-loot-box.webp": {
+      "sha256": "01531f2cde695c3cef91cea9bb2c7db8efefca2cd1aa8866301fdd6c89ae64ca",
+      "bytes": 2008
+    },
+    "icons/LICENSE": {
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+      "bytes": 3208
     }
   }
 }

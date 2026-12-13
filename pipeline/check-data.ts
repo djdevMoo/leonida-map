@@ -278,7 +278,7 @@ const factLabels = [
 line('## Content');
 line();
 line(
-  `- Screenshots: ${[...shots].map(([k, v]) => `${k} ${v}`).join(', ')}. The brief expects WebP; the .jpg ones are noted for phase 4 (R2).`,
+  `- Screenshots: ${[...shots].map(([k, v]) => `${k} ${v}`).join(', ')}. Upstream has these, but the app doesn't show them (inaccurate and patchy).`,
 );
 line(`- Descriptions: ${emptyDesc} empty. ${withFacts} have \`Label: value\` facts.`);
 line(

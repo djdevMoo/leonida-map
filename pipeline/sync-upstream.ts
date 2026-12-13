@@ -2,9 +2,11 @@
  * pnpm sync                    copy the pinned upstream commit into data/upstream/ (no-op when already there)
  * pnpm sync --to <sha|latest>  move the pin: show the diff, then ask before writing (--yes skips the question)
  * pnpm sync --check            verify data/upstream/ matches the lock file, without touching the network
+ *
+ * Copies the data files (public/data/*.json) and the pin icons with their licence (public/icons/).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { diffLocations, formatDiff } from './lib/diff.ts';
@@ -13,10 +15,10 @@ import {
   UPSTREAM_FILES,
   UPSTREAM_REPO,
   fetchBytes,
+  listUpstreamFiles,
   rawUrl,
   resolveCommit,
   type Location,
-  type UpstreamFile,
   type UpstreamLock,
 } from './lib/upstream.ts';
 
@@ -30,11 +32,10 @@ const { values: args } = parseArgs({
 
 function localMatchesLock(lock: UpstreamLock): { ok: boolean; problems: string[] } {
   const problems: string[] = [];
-  for (const file of UPSTREAM_FILES) {
-    const want = lock.files[file];
+  for (const file of UPSTREAM_FILES) if (!lock.files[file]) problems.push(`${file}: not in lock file`);
+  for (const [file, want] of Object.entries(lock.files)) {
     const path = join(UPSTREAM_DIR, file);
-    if (!want) problems.push(`${file}: not in lock file`);
-    else if (!existsSync(path)) problems.push(`${file}: missing`);
+    if (!existsSync(path)) problems.push(`${file}: missing`);
     else if (sha256(readFileSync(path)) !== want.sha256) problems.push(`${file}: contents differ from lock`);
   }
   return { ok: problems.length === 0, problems };
@@ -57,6 +58,16 @@ async function confirm(question: string): Promise<boolean> {
   return /^y(es)?$/i.test(answer.trim());
 }
 
+async function fetchAll(commit: string, files: string[]): Promise<Map<string, Uint8Array>> {
+  const out = new Map<string, Uint8Array>();
+  const queue = [...files];
+  const worker = async () => {
+    for (let f = queue.shift(); f; f = queue.shift()) out.set(f, await fetchBytes(rawUrl(commit, f)));
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return out;
+}
+
 async function main() {
   const lock = existsSync(LOCK_FILE) ? readJson<UpstreamLock>(LOCK_FILE) : null;
 
@@ -64,7 +75,9 @@ async function main() {
     if (!lock) throw new Error('No data/upstream.lock.json.');
     const { ok, problems } = localMatchesLock(lock);
     if (!ok) throw new Error(`data/upstream/ does not match the lock:\n  ${problems.join('\n  ')}`);
-    console.log(`data/upstream/ matches ${lock.repo}@${lock.commit.slice(0, 12)}.`);
+    console.log(
+      `data/upstream/ matches ${lock.repo}@${lock.commit.slice(0, 12)} (${Object.keys(lock.files).length} files).`,
+    );
     return;
   }
 
@@ -73,22 +86,20 @@ async function main() {
     target = await resolveCommit(args.to);
   } else {
     if (!lock) throw new Error('No data/upstream.lock.json: run `pnpm sync --to <sha>` to pin a commit first.');
-    if (Object.keys(lock.files).length > 0 && localMatchesLock(lock).ok) {
-      console.log(`Already up to date with ${lock.repo}@${lock.commit.slice(0, 12)} (${lock.committed_at}).`);
-      return;
-    }
     target = { sha: lock.commit, date: lock.committed_at };
   }
 
   const moving = !lock || target.sha !== lock.commit;
-  console.log(`${moving ? 'Fetching' : 'Restoring'} ${UPSTREAM_REPO}@${target.sha.slice(0, 12)} (${target.date})…`);
+  const files = await listUpstreamFiles(target.sha);
+  if (!moving && lock && files.every((f) => lock.files[f]) && localMatchesLock(lock).ok) {
+    console.log(`Already up to date with ${lock.repo}@${lock.commit.slice(0, 12)} (${lock.committed_at}).`);
+    return;
+  }
 
-  const fetched = new Map<UpstreamFile, Uint8Array>();
-  await Promise.all(
-    UPSTREAM_FILES.map(async (file) => {
-      fetched.set(file, await fetchBytes(rawUrl(target.sha, file)));
-    }),
+  console.log(
+    `${moving ? 'Fetching' : 'Restoring'} ${files.length} files from ${UPSTREAM_REPO}@${target.sha.slice(0, 12)} (${target.date})…`,
   );
+  const fetched = await fetchAll(target.sha, files);
 
   // Same commit: the bytes must match what the lock recorded. A mismatch means something is wrong upstream.
   if (!moving && lock) {
@@ -100,14 +111,16 @@ async function main() {
     }
   }
 
-  const changedFiles = UPSTREAM_FILES.filter((file) => {
-    const path = join(UPSTREAM_DIR, file);
-    return !existsSync(path) || sha256(readFileSync(path)) !== sha256(fetched.get(file)!);
+  const changed = files.filter((f) => {
+    const path = join(UPSTREAM_DIR, f);
+    return !existsSync(path) || sha256(readFileSync(path)) !== sha256(fetched.get(f)!);
   });
+  const dropped = Object.keys(lock?.files ?? {}).filter((f) => !files.includes(f));
 
   const before = readLocalLocations();
   const after = JSON.parse(new TextDecoder().decode(fetched.get('locations.json')!)) as Location[];
-  console.log(`\nFiles changed: ${changedFiles.length ? changedFiles.join(', ') : 'none'}`);
+  console.log(`\nFiles changed: ${changed.length ? changed.join(', ') : 'none'}`);
+  if (dropped.length) console.log(`Files no longer upstream: ${dropped.join(', ')}`);
   if (before.length > 0) console.log(formatDiff(diffLocations(before, after)));
   else console.log(`Locations: ${after.length} (no local copy to compare against)`);
 
@@ -117,16 +130,23 @@ async function main() {
     return;
   }
 
-  mkdirSync(UPSTREAM_DIR, { recursive: true });
-  const files: UpstreamLock['files'] = {};
-  for (const file of UPSTREAM_FILES) {
-    const bytes = fetched.get(file)!;
-    writeFileSync(join(UPSTREAM_DIR, file), bytes);
-    files[file] = { sha256: sha256(bytes), bytes: bytes.length };
+  const lockFiles: UpstreamLock['files'] = {};
+  for (const f of files) {
+    const bytes = fetched.get(f)!;
+    const path = join(UPSTREAM_DIR, f);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, bytes);
+    lockFiles[f] = { sha256: sha256(bytes), bytes: bytes.length };
   }
-  const newLock: UpstreamLock = { repo: UPSTREAM_REPO, commit: target.sha, committed_at: target.date, files };
+  for (const f of dropped) rmSync(join(UPSTREAM_DIR, f), { force: true });
+  const newLock: UpstreamLock = {
+    repo: UPSTREAM_REPO,
+    commit: target.sha,
+    committed_at: target.date,
+    files: lockFiles,
+  };
   writeFileSync(LOCK_FILE, JSON.stringify(newLock, null, 2) + '\n');
-  console.log(`\nWrote ${UPSTREAM_FILES.length} files to data/upstream/ and updated data/upstream.lock.json.`);
+  console.log(`\nWrote ${files.length} files to data/upstream/ and updated data/upstream.lock.json.`);
   console.log('Next: pnpm check-data (data/overrides.json is applied by check-data and build-index).');
 }
 

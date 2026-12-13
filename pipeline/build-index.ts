@@ -2,23 +2,29 @@
  * pnpm index: builds everything the app and the Worker read from the pinned data (+ overrides).
  *
  *   data/index.json                     full enriched records, for the Worker (MCP, API) and debugging
- *   web/src/generated/pins.bin          compact pins for first paint (see shared/pins.ts)
+ *   web/src/generated/pins.bin.gz       compact pins for first paint (see shared/pins.ts), pre-gzipped because
+ *                                       Cloudflare doesn't compress application/octet-stream
  *   web/src/generated/search.json       lazy search index: names, description terms, named places
  *   web/src/generated/details/<c>.json  popup details by 32-unit grid cell, fetched when a popup opens
+ *   web/src/generated/categories.json   kinds, groups and colours; districts.json outlines (lazy)
+ *   web/public/icons/                   pin icons and their licence, copied from data/upstream/icons/
  *
  * Generated files are rebuilt on every `pnpm build` and are not committed.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { PinFlag, detailChunk, encodePins } from '../shared/pins.ts';
 import { tokens } from '../shared/text.ts';
-import { loadAll, type Entry } from './lib/load.ts';
+import { pickIcons } from './lib/icons.ts';
+import { loadAll, readUpstream, type Entry } from './lib/load.ts';
 import { at, readJson } from './lib/paths.ts';
 import type { UpstreamLock } from './lib/upstream.ts';
 
 const CHUNK = 32;
 const OUT = at('web/src/generated');
+const ICONS_IN = at('data/upstream/icons');
+const ICONS_OUT = at('web/public/icons');
 
 const lock = readJson<UpstreamLock>(at('data/upstream.lock.json'));
 const { entries, places, categories } = loadAll();
@@ -29,18 +35,22 @@ const sorted = [...entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 :
 const flagsOf = (e: Entry) =>
   (e.confidence === 'community' ? PinFlag.community : 0) |
   (e.edition === 'ultimate' ? PinFlag.ultimate : 0) |
-  (e.screenshot ? PinFlag.screenshot : 0) |
   (e.overridden ? PinFlag.overridden : 0);
+
+// --- icons
+const available = new Set(readdirSync(join(ICONS_IN, 'pins')).map((f) => f.replace(/\.webp$/, '')));
+const iconPick = pickIcons(sorted, available);
 
 // --- pins.bin
 const pins = encodePins(
-  sorted.map((e) => ({
+  sorted.map((e, i) => ({
     id: e.id,
     x: e.x,
     y: e.y,
     kind: e.kind,
     type: e.type,
     area: e.area_resolved,
+    icon: iconPick.icons[i] ?? null,
     flags: flagsOf(e),
   })),
   CHUNK,
@@ -86,7 +96,6 @@ for (const e of sorted) {
     ...(e.area_source === 'district' ? { area_guessed: true } : {}),
     ...(e.summary ? { summary: e.summary } : {}),
     ...(e.facts.length ? { facts: e.facts.map((f) => [f.label, f.value]) } : {}),
-    ...(e.screenshot ? { screenshot: e.screenshot } : {}),
     ...(e.confidence ? { confidence: e.confidence } : {}),
     ...(e.edition ? { edition: e.edition } : {}),
     ...(e.source_urls?.length ? { sources: e.source_urls } : {}),
@@ -98,10 +107,13 @@ for (const e of sorted) {
 // --- write
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'details'), { recursive: true });
-writeFileSync(join(OUT, 'pins.bin'), pins);
+writeFileSync(join(OUT, 'pins.bin.gz'), gzipSync(pins, { level: 9 }));
 const searchJson = JSON.stringify(search);
 writeFileSync(join(OUT, 'search.json'), searchJson);
 writeFileSync(join(OUT, 'categories.json'), JSON.stringify(categories));
+writeFileSync(join(OUT, 'districts.json'), JSON.stringify(readUpstream('districts.json')));
+rmSync(ICONS_OUT, { recursive: true, force: true });
+cpSync(ICONS_IN, ICONS_OUT, { recursive: true });
 let detailRaw = 0;
 let detailGzMax = 0;
 for (const [key, chunk] of chunks) {
@@ -115,7 +127,12 @@ const index = {
   source: { repo: lock.repo, commit: lock.commit, committed_at: lock.committed_at },
   credit: 'Map data from Open GTA 6 Map (fbritoferreira), CC BY 4.0',
   count: sorted.length,
-  locations: sorted,
+  // Screenshots aren't used anywhere (docs/DECISIONS.md), so the Worker doesn't get them either.
+  locations: sorted.map((e) => {
+    const copy = { ...e };
+    delete copy.screenshot;
+    return copy;
+  }),
 };
 writeFileSync(at('data/index.json'), JSON.stringify(index));
 
@@ -125,5 +142,8 @@ console.log(`Built from ${lock.repo}@${lock.commit.slice(0, 12)}: ${sorted.lengt
 console.log(`  pins.bin        ${kb(pins.length)} raw, ${gz(pins)} gz   (budget 120 KB gz)`);
 console.log(`  search.json     ${kb(searchJson.length)} raw, ${gz(searchJson)} gz   (budget 150 KB gz)`);
 console.log(`                  ${terms.length} description terms, ${search.places.length} named places`);
+console.log(
+  `  icons           ${iconPick.direct} own, ${iconPick.standIn} stand-in, ${iconPick.byKind} kind's usual, ${iconPick.none} badge only`,
+);
 console.log(`  details/        ${chunks.size} chunks, ${kb(detailRaw)} raw in total, largest ${kb(detailGzMax)} gz`);
 console.log(`  data/index.json ${sorted.length} records for the Worker`);

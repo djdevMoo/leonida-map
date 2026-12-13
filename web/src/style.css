@@ -1,37 +1,645 @@
 :root {
   color-scheme: dark;
   --bg: #0b0e14;
-  --fg: #e6e9ef;
-  --muted: #8b93a7;
+  --glass: rgba(16, 20, 30, 0.9);
+  --glass-strong: rgba(14, 18, 27, 0.97);
+  --line: rgba(255, 255, 255, 0.09);
+  --fg: #eef0f5;
+  --muted: #9aa3b8;
+  --accent: #ff6fae;
+  --accent-2: #ffd166;
+  --radius: 18px;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --peek: calc(76px + var(--safe-b));
   font-family:
+    Inter,
     system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
     sans-serif;
+  font-size: 15px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 html,
 body {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--fg);
+  overscroll-behavior: none;
 }
 
+#app,
 #map {
   position: fixed;
   inset: 0;
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12.5px;
+}
+
+/* Glass surfaces */
+.panel,
+.controls .icon-btn,
+.toast,
+.credit,
+.lm-popup .maplibregl-popup-content {
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+/* --- Panel: side panel on desktop, bottom sheet on phones */
+.panel {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bar-icon {
+  font-size: 20px;
+  color: var(--muted);
+  transform: translateY(-1px);
+}
+
+#q {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0 14px;
+  font-size: 16px; /* 16px stops iOS zooming on focus */
+  outline: none;
+}
+
+#q:focus {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px calc(24px + var(--safe-b));
+}
+
+.grip {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  .panel {
+    background: var(--glass-strong);
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: 368px;
+  }
+}
+
+@media (max-width: 799px) {
+  .panel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 94dvh;
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-bottom: 0;
+    background: var(--glass-strong);
+    transform: translateY(var(--y));
+    transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+    touch-action: none;
+  }
+  .panel[data-snap='peek'] {
+    --y: calc(94dvh - var(--peek));
+  }
+  .panel[data-snap='half'] {
+    --y: calc(94dvh - 52dvh);
+  }
+  .panel[data-snap='full'] {
+    --y: 0px;
+  }
+  .panel.dragging {
+    transition: none;
+    transform: translateY(calc(var(--sheet-top) - 6dvh));
+  }
+  .panel-scroll {
+    touch-action: pan-y;
+    /* The sheet is pushed down by --y, so its lower part is off screen: pad by that much so the end of the
+       list can still scroll into view. */
+    padding-bottom: calc(24px + var(--safe-b) + var(--y, 0px));
+  }
+  .grip {
+    display: block;
+    width: 100%;
+    height: 20px;
+    flex: none;
+    cursor: grab;
+    position: relative;
+  }
+  .grip::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .bar {
+    padding-top: 0;
+  }
+}
+
+/* --- Map controls */
+.controls {
+  position: fixed;
+  z-index: 2;
+  right: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.controls .icon-btn:hover {
+  background: var(--glass-strong);
+}
+
+/* --- Credit: bottom right on desktop, top left on phones so the sheet never covers it */
 .credit {
   position: fixed;
-  right: 8px;
-  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 2;
+  right: 12px;
+  bottom: 12px;
+  max-width: calc(100vw - 24px);
+  padding: 5px 10px;
+  border-radius: 10px;
   font-size: 11px;
   color: var(--muted);
 }
 
 .credit a {
-  color: inherit;
+  color: var(--fg);
+}
+
+@media (max-width: 799px) {
+  .credit {
+    right: auto;
+    left: 12px;
+    bottom: auto;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    max-width: calc(100vw - 84px);
+    font-size: 10.5px;
+  }
+}
+
+/* --- Toast */
+.toast {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast button {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 4px 2px;
+}
+
+@media (max-width: 799px) {
+  .toast {
+    top: auto;
+    bottom: calc(var(--peek) + 14px);
+  }
+}
+
+/* --- Home view: progress, filters, chips */
+.progress {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 2px 2px 12px;
+}
+
+.progress strong {
+  font-size: 22px;
+  color: var(--accent-2);
+}
+
+.filter-block {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.seg button {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.seg button[aria-checked='true'] {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+select {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0 10px;
+}
+
+select option {
+  background: #161b27;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  min-height: 32px;
+}
+
+.toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.group header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 2px 8px;
+}
+
+.group h3,
+.results-group h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.results-group h3 {
+  margin: 16px 2px 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.chip.is-on {
+  border-color: color-mix(in srgb, var(--c, var(--accent)) 55%, transparent);
+  background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+}
+
+.chip.kind:not(.is-on) {
+  opacity: 0.55;
+}
+
+.chip-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-btn {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 6px 2px;
+}
+
+.reset {
+  margin-top: 16px;
+}
+
+/* --- Results */
+.empty {
+  margin: 18px 4px;
+}
+
+.result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+}
+
+.result:hover,
+.result:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.result-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c, #888) 22%, transparent);
+  font-size: 17px;
+}
+
+.result-text {
+  display: grid;
+  min-width: 0;
+}
+
+.result-name,
+.result-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.result.is-found .result-name {
+  color: var(--muted);
+}
+
+.result-check {
+  margin-left: auto;
+  color: #7ae582;
+}
+
+/* --- Detail card (popup on desktop, sheet on phones) */
+.detail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.detail h2 {
+  margin: 4px 0 6px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+}
+
+.badge-ultimate {
+  border-style: solid;
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+
+.area {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.summary {
+  line-height: 1.45;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+  font-size: 13.5px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.found-btn {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 1px solid rgba(122, 229, 130, 0.45);
+  background: rgba(122, 229, 130, 0.12);
+  font-weight: 600;
+}
+
+.found-btn.is-found {
+  background: rgba(122, 229, 130, 0.85);
+  color: #08210c;
+}
+
+.note {
+  width: 100%;
+  resize: vertical;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 10px 12px;
+}
+
+.detail-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* MapLibre popup restyled as a glass card */
+.lm-popup .maplibregl-popup-content {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  color: var(--fg);
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+}
+
+.lm-popup .maplibregl-popup-tip {
+  border-top-color: var(--glass) !important;
+  border-bottom-color: var(--glass) !important;
+}
+
+.lm-popup .maplibregl-popup-close-button {
+  display: none;
+}
+
+.fatal {
+  position: fixed;
+  inset: auto 16px 50% 16px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: none;
+  }
 }

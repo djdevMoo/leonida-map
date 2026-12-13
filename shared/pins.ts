@@ -6,18 +6,19 @@
  *   u32               byte length of the meta JSON
  *   meta JSON         UTF-8, space-padded to a multiple of 4
  *   u16[n] x, u16[n] y   map coordinates quantised to 0..65535 over 0..1024
- *   u8[n] kind, u8[n] type, u8[n] area, u8[n] flags   indexes into the meta tables (area 255 = none)
+ *   u8[n] kind, u8[n] type, u8[n] area, u8[n] icon, u8[n] flags   indexes into the meta tables (255 = none)
  *   ids               UTF-8, joined with "\n"
  */
 import { dequantise, quantise } from './coords.ts';
 
 export const PIN_MAGIC = 'LMP1';
 export const NO_AREA = 255;
+export const NO_ICON = 255;
 
 export const PinFlag = {
   community: 1,
   ultimate: 2,
-  screenshot: 4,
+  // 4 was `screenshot`; screenshots are no longer used (see docs/DECISIONS.md).
   overridden: 8,
 } as const;
 
@@ -26,6 +27,8 @@ export interface PinMeta {
   kinds: string[];
   types: string[];
   areas: string[];
+  /** Pin icon slugs (icons/pins/<slug>.webp). */
+  icons: string[];
   /** Grid cell size (map units) of the detail chunks; see detailChunk(). */
   chunk: number;
 }
@@ -38,6 +41,7 @@ export interface Pins {
   kind: Uint8Array;
   type: Uint8Array;
   area: Uint8Array;
+  icon: Uint8Array;
   flags: Uint8Array;
 }
 
@@ -48,6 +52,7 @@ export interface PinInput {
   kind: string;
   type: string;
   area: string | null;
+  icon: string | null;
   flags: number;
 }
 
@@ -56,16 +61,18 @@ export function encodePins(input: PinInput[], chunk: number): Uint8Array {
   const kinds = table(input.map((p) => p.kind));
   const types = table(input.map((p) => p.type));
   const areas = table(input.flatMap((p) => (p.area ? [p.area] : [])));
+  const icons = table(input.flatMap((p) => (p.icon ? [p.icon] : [])));
   for (const [name, t] of [
     ['kinds', kinds],
     ['types', types],
     ['areas', areas],
+    ['icons', icons],
   ] as const) {
     if (t.length > 255) throw new Error(`Too many ${name} for a u8 index: ${t.length}`);
   }
 
   const n = input.length;
-  const meta: PinMeta = { count: n, kinds, types, areas, chunk };
+  const meta: PinMeta = { count: n, kinds, types, areas, icons, chunk };
   const enc = new TextEncoder();
   let metaBytes = enc.encode(JSON.stringify(meta));
   const padded = Math.ceil(metaBytes.length / 4) * 4;
@@ -77,7 +84,7 @@ export function encodePins(input: PinInput[], chunk: number): Uint8Array {
   const idBytes = enc.encode(input.map((p) => p.id).join('\n'));
 
   const header = 8 + metaBytes.length;
-  const buf = new Uint8Array(header + n * 2 * 2 + n * 4 + idBytes.length);
+  const buf = new Uint8Array(header + n * 2 * 2 + n * 5 + idBytes.length);
   const view = new DataView(buf.buffer);
   buf.set(enc.encode(PIN_MAGIC), 0);
   view.setUint32(4, metaBytes.length, true);
@@ -86,6 +93,7 @@ export function encodePins(input: PinInput[], chunk: number): Uint8Array {
   const kindIx = new Map(kinds.map((k, i) => [k, i]));
   const typeIx = new Map(types.map((k, i) => [k, i]));
   const areaIx = new Map(areas.map((k, i) => [k, i]));
+  const iconIx = new Map(icons.map((k, i) => [k, i]));
   let o = header;
   for (const axis of ['x', 'y'] as const) {
     for (const p of input) {
@@ -96,6 +104,7 @@ export function encodePins(input: PinInput[], chunk: number): Uint8Array {
   for (const p of input) buf[o++] = kindIx.get(p.kind)!;
   for (const p of input) buf[o++] = typeIx.get(p.type)!;
   for (const p of input) buf[o++] = p.area ? areaIx.get(p.area)! : NO_AREA;
+  for (const p of input) buf[o++] = p.icon ? iconIx.get(p.icon)! : NO_ICON;
   for (const p of input) buf[o++] = p.flags;
   buf.set(idBytes, o);
   return buf;
@@ -127,9 +136,10 @@ export function decodePins(bytes: ArrayBuffer | Uint8Array): Pins {
   const kind = u8();
   const type = u8();
   const area = u8();
+  const icon = u8();
   const flags = u8();
   const ids = n ? dec.decode(buf.subarray(o)).split('\n') : [];
-  return { meta, ids, x, y, kind, type, area, flags };
+  return { meta, ids, x, y, kind, type, area, icon, flags };
 }
 
 export function pinX(pins: Pins, i: number): number {

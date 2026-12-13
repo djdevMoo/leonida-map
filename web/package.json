@@ -9,6 +9,11 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@types/geojson": "7946.0.16",
     "vite": "8.4.2"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.22.0",
+    "pmtiles": "4.5.0"
   }
 }

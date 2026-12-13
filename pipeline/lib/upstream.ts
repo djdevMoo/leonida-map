@@ -3,7 +3,7 @@
 export const UPSTREAM_REPO = 'fbritoferreira/gta6';
 export const UPSTREAM_DATA_PATH = 'public/data';
 
-/** Data files copied into data/upstream/. Tiles, icons and screenshots are handled separately (phases 2 and 4). */
+/** Data files copied into data/upstream/. Tiles and icons are handled separately; upstream's screenshots aren't used. */
 export const UPSTREAM_FILES = [
   'locations.json',
   'roads.json',
@@ -20,11 +20,35 @@ export const UPSTREAM_FILES = [
 
 export type UpstreamFile = (typeof UPSTREAM_FILES)[number];
 
+/** Pin icons (Lucide glyphs, ISC) are copied too, with their licence, into data/upstream/icons/. */
+export const UPSTREAM_ICON_DIR = 'public/icons/pins';
+export const UPSTREAM_ICON_LICENSE = 'public/icons/LICENSE';
+
 export interface UpstreamLock {
   repo: string;
   commit: string;
   committed_at: string;
-  files: Partial<Record<UpstreamFile, { sha256: string; bytes: number }>>;
+  /** Keyed by path under data/upstream/ (e.g. "locations.json", "icons/pins/atm.webp"). */
+  files: Record<string, { sha256: string; bytes: number }>;
+}
+
+/** Map a path under data/upstream/ to its path in the upstream repo. */
+export function remotePath(local: string): string {
+  return local.startsWith('icons/') ? `public/${local}` : `${UPSTREAM_DATA_PATH}/${local}`;
+}
+
+/** Every file to copy at a commit: the data files, plus the pin icons and their licence. */
+export async function listUpstreamFiles(commit: string): Promise<string[]> {
+  const res = await fetch(`https://api.github.com/repos/${UPSTREAM_REPO}/git/trees/${commit}?recursive=1`, {
+    headers: { accept: 'application/vnd.github+json', 'user-agent': 'leonida-map-sync' },
+  });
+  if (!res.ok) throw new Error(`Could not list upstream files at ${commit}: ${res.status} ${res.statusText}`);
+  const body = (await res.json()) as { tree: { path: string; type: string }[]; truncated: boolean };
+  if (body.truncated) throw new Error('Upstream tree listing was truncated.');
+  const icons = body.tree
+    .filter((t) => t.type === 'blob' && t.path.startsWith(`${UPSTREAM_ICON_DIR}/`) && t.path.endsWith('.webp'))
+    .map((t) => t.path.slice('public/'.length));
+  return [...UPSTREAM_FILES, ...icons.sort(), UPSTREAM_ICON_LICENSE.slice('public/'.length)];
 }
 
 export interface Location {
@@ -44,8 +68,8 @@ export interface Location {
   [key: string]: unknown;
 }
 
-export function rawUrl(commit: string, file: string): string {
-  return `https://raw.githubusercontent.com/${UPSTREAM_REPO}/${commit}/${UPSTREAM_DATA_PATH}/${file}`;
+export function rawUrl(commit: string, local: string): string {
+  return `https://raw.githubusercontent.com/${UPSTREAM_REPO}/${commit}/${remotePath(local)}`;
 }
 
 export async function fetchBytes(url: string): Promise<Uint8Array> {
