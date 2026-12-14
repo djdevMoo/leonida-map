@@ -25,6 +25,7 @@ const CHUNK = 32;
 const OUT = at('web/src/generated');
 const ICONS_IN = at('data/upstream/icons');
 const ICONS_OUT = at('web/public/icons');
+const OWN_ICONS = at('data/icons');
 
 const lock = readJson<UpstreamLock>(at('data/upstream.lock.json'));
 const { entries, places, categories } = loadAll();
@@ -105,7 +106,8 @@ for (const e of sorted) {
 }
 
 // --- write
-rmSync(OUT, { recursive: true, force: true });
+// Only clear what this script writes; graph.bin.gz in the same folder comes from `pnpm graph`.
+rmSync(join(OUT, 'details'), { recursive: true, force: true });
 mkdirSync(join(OUT, 'details'), { recursive: true });
 writeFileSync(join(OUT, 'pins.bin.gz'), gzipSync(pins, { level: 9 }));
 const searchJson = JSON.stringify(search);
@@ -114,6 +116,8 @@ writeFileSync(join(OUT, 'categories.json'), JSON.stringify(categories));
 writeFileSync(join(OUT, 'districts.json'), JSON.stringify(readUpstream('districts.json')));
 rmSync(ICONS_OUT, { recursive: true, force: true });
 cpSync(ICONS_IN, ICONS_OUT, { recursive: true });
+// Our own replacements go on top (see data/icons/README.md).
+cpSync(OWN_ICONS, ICONS_OUT, { recursive: true });
 let detailRaw = 0;
 let detailGzMax = 0;
 for (const [key, chunk] of chunks) {
