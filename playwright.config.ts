@@ -12,16 +12,32 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: { baseURL: 'http://localhost:4173', launchOptions: { args: gl } },
-  webServer: {
-    command: 'pnpm --filter web exec vite preview --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter web exec vite preview --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: true,
+    },
+    // The real Worker with sign-in on and an empty D1, for sync.spec.ts (e2e/sync-server.ts).
+    {
+      command: 'node e2e/sync-server.ts',
+      url: 'http://localhost:8788/api/health',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
   projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
+    {
+      name: 'desktop',
+      testIgnore: /sync\.spec/,
+      use: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+    },
     {
       name: 'phone',
+      testIgnore: /sync\.spec/,
       use: { ...devices['Pixel 7'], browserName: 'chromium', launchOptions: { args: gl } },
     },
+    // Makes its own phone and PC browsers.
+    { name: 'sync', testMatch: /sync\.spec/ },
   ],
 });

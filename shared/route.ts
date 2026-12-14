@@ -568,63 +568,154 @@ export class Router {
     return best?.name ?? null;
   }
 
+  /**
+   * Travel times in seconds from one point to many, in one road search (Infinity where there's no connection).
+   * `within` stops the search at that many seconds; `nearest` stops it once that many targets are settled. Targets
+   * the search didn't reach are Infinity.
+   */
+  costsFrom(from: Point, targets: Point[], mode: Mode, opts: { within?: number; nearest?: number } = {}): Float64Array {
+    const g = this.g;
+    const pace = this.pace[mode];
+    const out = new Float64Array(targets.length).fill(Infinity);
+    const as = this.candidates(from);
+    if (!as.length) return out;
+    const walk = (c: SnapResult) => c.dist * this.walkPace;
+    const limit = opts.within ?? Infinity;
+    const want = Math.min(opts.nearest ?? targets.length, targets.length);
+
+    // Finishing costs from the two nodes that end each target candidate's edge, and same-road shortcuts.
+    const goalAt = new Map<number, [number, number][]>();
+    const add = (v: number, t: number, c: number) => {
+      let list = goalAt.get(v);
+      if (!list) goalAt.set(v, (list = []));
+      list.push([t, c]);
+    };
+    targets.forEach((p, t) => {
+      for (const b of this.candidates(p)) {
+        const pb = pace[g.edgeKind[b.edge]!]!;
+        add(g.edgeFrom[b.edge]!, t, b.along * pb + walk(b));
+        add(g.edgeTo[b.edge]!, t, (g.edgeLen[b.edge]! - b.along) * pb + walk(b));
+        for (const a of as)
+          if (a.edge === b.edge) out[t] = Math.min(out[t]!, walk(a) + Math.abs(a.along - b.along) * pb + walk(b));
+      }
+    });
+
+    const dist = new Float64Array(g.nodeX.length).fill(Infinity);
+    const heap = new MinHeap();
+    for (const a of as) {
+      const pa = pace[g.edgeKind[a.edge]!]!;
+      for (const [v, c] of [
+        [g.edgeFrom[a.edge]!, walk(a) + a.along * pa],
+        [g.edgeTo[a.edge]!, walk(a) + (g.edgeLen[a.edge]! - a.along) * pa],
+      ] as const)
+        if (c < dist[v]!) {
+          dist[v] = c;
+          heap.push(v, c);
+        }
+    }
+    const done = new Uint8Array(g.nodeX.length);
+    let pops = 0;
+    while (heap.size) {
+      const u = heap.pop();
+      if (done[u]) continue;
+      done[u] = 1;
+      const du = dist[u]!;
+      if (du > limit) break;
+      // A target's cost is final once the search has passed it. Check now and then, not on every node.
+      if (want < targets.length && ++pops % 64 === 0) {
+        let settled = 0;
+        for (const c of out) if (c <= du) settled++;
+        if (settled >= want) break;
+      }
+      for (const [t, c] of goalAt.get(u) ?? []) if (du + c < out[t]!) out[t] = du + c;
+      for (let k = g.adjStart[u]!; k < g.adjStart[u + 1]!; k++) {
+        const e = g.adjEdge[k]!;
+        const v = g.edgeFrom[e] === u ? g.edgeTo[e]! : g.edgeFrom[e]!;
+        const nd = du + g.edgeLen[e]! * pace[g.edgeKind[e]!]!;
+        if (nd < dist[v]!) {
+          dist[v] = nd;
+          heap.push(v, nd);
+        }
+      }
+    }
+    for (let t = 0; t < out.length; t++) if (out[t]! > limit) out[t] = Infinity;
+    return out;
+  }
+
   /** Travel times in seconds between every pair of points (Infinity where there's no road connection). */
   matrix(points: Point[], mode: Mode): number[][] {
-    const cands = points.map((p) => this.candidates(p));
-    return points.map((_, i) =>
-      points.map((__, j) => {
-        if (i === j) return 0;
-        if (!cands[i]!.length || !cands[j]!.length) return Infinity;
-        return this.search(cands[i]!, cands[j]!, mode, points[j]!)?.cost ?? Infinity;
-      }),
-    );
+    return points.map((p, i) => {
+      const row = [...this.costsFrom(p, points, mode)];
+      row[i] = 0;
+      return row;
+    });
   }
 
   /**
-   * Best visiting order for up to ~60 stops: nearest neighbour, then 2-opt over road travel times.
-   * `fixedStart` keeps stop 0 first; `fixedEnd` keeps the last stop last. Returns indexes into `points`.
+   * Best visiting order over road travel times (see bestOrder). Returns indexes into `points`. Each stop costs one
+   * road search, so keep it to a few dozen.
    */
   order(points: Point[], mode: Mode, opts: { fixedStart?: boolean; fixedEnd?: boolean } = {}): number[] {
-    const n = points.length;
-    if (n <= 2) return points.map((_, i) => i);
+    if (points.length <= 2) return points.map((_, i) => i);
     const m = this.matrix(points, mode);
-    const cost = (i: number, j: number) => (m[i]![j]! === Infinity ? 1e9 : m[i]![j]!);
-    const endFixed = opts.fixedEnd ? n - 1 : -1;
-    const tourCost = (t: number[]) => t.slice(1).reduce((s, v, k) => s + cost(t[k]!, v), 0);
-
-    const nearest = (start: number) => {
-      const t = [start];
-      const left = new Set(points.map((_, i) => i).filter((i) => i !== start && i !== endFixed));
-      while (left.size) {
-        const last = t[t.length - 1]!;
-        let best = -1;
-        for (const j of left) if (best < 0 || cost(last, j) < cost(last, best)) best = j;
-        t.push(best);
-        left.delete(best);
-      }
-      if (endFixed >= 0) t.push(endFixed);
-      return t;
-    };
-    const starts = opts.fixedStart ? [0] : points.map((_, i) => i).filter((i) => i !== endFixed);
-    let tour = starts.map(nearest).reduce((a, b) => (tourCost(b) < tourCost(a) ? b : a));
-
-    // 2-opt: reverse any stretch that makes the trip shorter. Ends stay put when fixed.
-    const lo = opts.fixedStart ? 1 : 0;
-    const hi = opts.fixedEnd ? n - 2 : n - 1;
-    let improved = true;
-    for (let round = 0; improved && round < 50; round++) {
-      improved = false;
-      for (let i = lo; i < hi; i++)
-        for (let j = i + 1; j <= hi; j++) {
-          const next = [...tour.slice(0, i), ...tour.slice(i, j + 1).reverse(), ...tour.slice(j + 1)];
-          if (tourCost(next) + 1e-6 < tourCost(tour)) {
-            tour = next;
-            improved = true;
-          }
-        }
-    }
-    return tour;
+    return bestOrder(points.length, (i, j) => m[i]![j]!, opts);
   }
+}
+
+/**
+ * Best visiting order for n stops under a symmetric cost: nearest neighbour from every allowed start, then 2-opt.
+ * `fixedStart` keeps stop 0 first; `fixedEnd` keeps the last stop last. Infinite costs count as very large.
+ */
+export function bestOrder(
+  n: number,
+  costOf: (i: number, j: number) => number,
+  opts: { fixedStart?: boolean; fixedEnd?: boolean } = {},
+): number[] {
+  if (n <= 2) return Array.from({ length: n }, (_, i) => i);
+  const cost = (i: number, j: number) => {
+    const c = costOf(i, j);
+    return c === Infinity ? 1e9 : c;
+  };
+  const endFixed = opts.fixedEnd ? n - 1 : -1;
+  const tourCost = (t: number[]) => t.slice(1).reduce((s, v, k) => s + cost(t[k]!, v), 0);
+
+  const nearest = (start: number) => {
+    const t = [start];
+    const left = new Set(Array.from({ length: n }, (_, i) => i).filter((i) => i !== start && i !== endFixed));
+    while (left.size) {
+      const last = t[t.length - 1]!;
+      let best = -1;
+      for (const j of left) if (best < 0 || cost(last, j) < cost(last, best)) best = j;
+      t.push(best);
+      left.delete(best);
+    }
+    if (endFixed >= 0) t.push(endFixed);
+    return t;
+  };
+  const starts = opts.fixedStart ? [0] : Array.from({ length: n }, (_, i) => i).filter((i) => i !== endFixed);
+  const tour = starts.map(nearest).reduce((a, b) => (tourCost(b) < tourCost(a) ? b : a));
+
+  // 2-opt: reverse any stretch that makes the trip shorter, comparing only the two links that change. Ends stay put
+  // when fixed.
+  const lo = opts.fixedStart ? 1 : 0;
+  const hi = opts.fixedEnd ? n - 2 : n - 1;
+  let improved = true;
+  for (let round = 0; improved && round < 50; round++) {
+    improved = false;
+    for (let i = lo; i < hi; i++)
+      for (let j = i + 1; j <= hi; j++) {
+        const before = i > 0 ? tour[i - 1]! : -1;
+        const after = j < n - 1 ? tour[j + 1]! : -1;
+        let delta = 0;
+        if (before >= 0) delta += cost(before, tour[j]!) - cost(before, tour[i]!);
+        if (after >= 0) delta += cost(tour[i]!, after) - cost(tour[j]!, after);
+        if (delta < -1e-6) {
+          for (let a = i, b = j; a < b; a++, b--) [tour[a], tour[b]] = [tour[b]!, tour[a]!];
+          improved = true;
+        }
+      }
+  }
+  return tour;
 }
 
 interface PathPart {

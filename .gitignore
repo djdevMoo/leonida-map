@@ -16,3 +16,5 @@ web/public/icons/
 e2e/screenshots/
 .probe.mjs
 data/graph.bin
+data/worker/
+web/dist-card/

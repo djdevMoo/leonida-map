@@ -27,26 +27,51 @@ need to be on for you to use it.
 3. Clone it to the PC, open a terminal in the folder, run `claude`, and say:
    > Read CLAUDE.md and docs/BRIEF.md, then start phase 0.
 
-## 3. Cloudflare (free account)
+## 3. Cloudflare (free account, no card needed)
 
-1. Sign up at cloudflare.com. The free plan covers everything in the brief.
-2. When Claude Code asks, run `pnpm wrangler login` and approve in the browser.
-3. Claude Code creates the D1 database, the Durable Object and the deploy itself.
+1. Sign up at cloudflare.com. Everything here stays on the free Workers plan: no R2, no Zero Trust, no card.
+2. When Claude Code asks, run `pnpm --filter worker exec wrangler login` and approve in the browser.
+3. Claude Code creates the D1 database (free) and deploys.
 
 ## 4. Make the map private (phase 4)
 
-Claude Code will walk you through this in the Cloudflare dashboard (Zero Trust › Access):
+The Worker has its own sign-in page. You choose the passphrase; Claude Code never sees it:
 
-- An Access application on the map's address that allows **only your email** (sign in with a one-time code).
-- A bypass for the `/mcp` path only, because that path has its own sign-in for the Claude connector.
+```
+pnpm --filter worker exec wrangler secret put LOGIN_PASSPHRASE
+```
+
+Type a long passphrase when it asks (four or five random words is good). Claude Code sets the second secret,
+`SESSION_KEY`, to a random value. Signing in once on each device keeps you signed in for about six months. To sign
+every device out, Claude Code can change `SESSION_KEY`.
 
 ## 5. Connect it to Claude (phase 5)
 
-1. In Claude, go to **Settings › Connectors**, choose **Add custom connector** and paste the map's `/mcp` address.
-   If you don't see that option, check which plans include custom connectors. Claude Code can still use the map's
-   tools either way.
-2. Sign in on the approval page that opens.
-3. Test it in a chat: "Using the Leonida map, what's the nearest unfound hoop to the Starlet Motel?"
+Free on any Claude plan that has custom connectors. Nothing to install.
 
-After that, you can ask for things from your phone and get a link that opens the map right there. If the map is
-open, it moves there live.
+1. In Claude (the app or claude.ai), open **Settings › Connectors** and choose **Add custom connector**.
+2. Name it `Leonida Map` and paste this address: `https://leonida-map.vicemap.workers.dev/mcp`. Leave the advanced
+   settings empty, then choose **Add**.
+3. Choose **Connect**. A dark "Connect to Leonida Map?" page opens. Check it says the app is Claude and that access
+   goes to `claude.ai`, type your map passphrase (the same one as the site) and choose **Allow**.
+4. In a new chat, turn the connector on in the tools menu and ask: "Using the Leonida map, find the nearest unfound
+   basketball hoop to the Starlet Motel and route me there." You should get the route and a link that opens the map.
+
+The connection stays signed in; Claude refreshes it by itself. To disconnect, remove the connector in Settings.
+Five wrong passphrases lock both sign-in pages for 15 minutes.
+
+Claude Code can use it too: `claude mcp add --transport http leonida-map https://leonida-map.vicemap.workers.dev/mcp`,
+then `/mcp` in Claude Code to sign in.
+
+
+### The map inside the chat
+
+When Claude searches, finds the nearest thing, gives directions, plans a trip or shows something, a small map
+appears right in the chat (in the Claude app on PC, phone and the web). Tap a place on it to:
+
+- **Mark found**: saved straight away, the same as on the full map.
+- **Directions**: asks Claude for a route there.
+- **Open ↗**: opens the full map at that spot.
+
+Use **⤢** for full screen and **Open map ↗** for the same view on the full site. If the map doesn't appear, the
+app you're in doesn't show connector maps yet; the links in Claude's answer still work.

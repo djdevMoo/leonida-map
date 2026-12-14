@@ -893,6 +893,89 @@ select option {
   font-weight: 600;
 }
 
+/* --- Sync, own pins, import */
+.sync-state {
+  color: var(--muted);
+}
+
+.sync-state.synced {
+  color: #7ae582;
+}
+
+.sync-state.offline,
+.sync-state.error,
+.sync-state.signed-out {
+  color: #ffb36b;
+}
+
+.home-tools {
+  margin: 4px 0 12px;
+}
+
+.mypin-label {
+  width: 100%;
+  min-height: 40px;
+  margin: 4px 0 8px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.mypin .note {
+  margin-bottom: 8px;
+}
+
+.import-text {
+  width: 100%;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 14px;
+  resize: vertical;
+}
+
+.file-chip {
+  cursor: pointer;
+}
+
+.file-chip input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.import-out {
+  margin-top: 12px;
+}
+
+.import-out .found-btn {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.import-list {
+  max-height: 180px;
+  overflow: auto;
+  margin: 6px 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.import-summary {
+  margin: 0 0 8px;
+}
+
+.error {
+  color: #ff8a8a;
+}
+
 /* MapLibre popup restyled as a glass card */
 .lm-popup .maplibregl-popup-content {
   border-radius: var(--radius);

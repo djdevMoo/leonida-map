@@ -6,6 +6,7 @@ export default defineConfig(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-card/**',
       '**/node_modules/**',
       '**/.wrangler/**',
       'data/upstream/**',

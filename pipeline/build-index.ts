@@ -5,6 +5,7 @@
  *   web/src/generated/pins.bin.gz       compact pins for first paint (see shared/pins.ts), pre-gzipped because
  *                                       Cloudflare doesn't compress application/octet-stream
  *   web/src/generated/search.json       lazy search index: names, description terms, named places
+ *   data/worker/pins.bin, search.txt     raw copies of the two above for the Worker's MCP tools
  *   web/src/generated/details/<c>.json  popup details by 32-unit grid cell, fetched when a popup opens
  *   web/src/generated/categories.json   kinds, groups and colours; districts.json outlines (lazy)
  *   web/public/icons/                   pin icons and their licence, copied from data/upstream/icons/
@@ -25,6 +26,7 @@ const CHUNK = 32;
 const OUT = at('web/src/generated');
 const ICONS_IN = at('data/upstream/icons');
 const ICONS_OUT = at('web/public/icons');
+const OWN_ICONS = at('data/icons');
 
 const lock = readJson<UpstreamLock>(at('data/upstream.lock.json'));
 const { entries, places, categories } = loadAll();
@@ -105,15 +107,22 @@ for (const e of sorted) {
 }
 
 // --- write
-rmSync(OUT, { recursive: true, force: true });
+// Only clear what this script writes; graph.bin.gz in the same folder comes from `pnpm graph`.
+rmSync(join(OUT, 'details'), { recursive: true, force: true });
 mkdirSync(join(OUT, 'details'), { recursive: true });
 writeFileSync(join(OUT, 'pins.bin.gz'), gzipSync(pins, { level: 9 }));
+// The Worker's MCP tools bundle raw copies (data/worker/, git-ignored); the app gets the gzipped pins.
+mkdirSync(at('data/worker'), { recursive: true });
+writeFileSync(at('data/worker/pins.bin'), pins);
 const searchJson = JSON.stringify(search);
 writeFileSync(join(OUT, 'search.json'), searchJson);
+writeFileSync(at('data/worker/search.txt'), searchJson);
 writeFileSync(join(OUT, 'categories.json'), JSON.stringify(categories));
 writeFileSync(join(OUT, 'districts.json'), JSON.stringify(readUpstream('districts.json')));
 rmSync(ICONS_OUT, { recursive: true, force: true });
 cpSync(ICONS_IN, ICONS_OUT, { recursive: true });
+// Our own replacements go on top (see data/icons/README.md).
+cpSync(OWN_ICONS, ICONS_OUT, { recursive: true });
 let detailRaw = 0;
 let detailGzMax = 0;
 for (const [key, chunk] of chunks) {

@@ -16,6 +16,7 @@ import type { Feature, Point } from 'geojson';
 import cssUrl from 'maplibre-gl/dist/maplibre-gl.css?url';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
+import { tileUrls } from './tiles.ts';
 import type { District } from '../../shared/geo.ts';
 import { NO_ICON, PinFlag } from '../../shared/pins.ts';
 import { TILE_BOUNDS, fromLngLat, toAppZoom, toLngLat, toMapZoom } from '../../shared/projection.ts';
@@ -35,6 +36,8 @@ export type MapStyle = 'night' | 'day';
 
 export interface MapEvents {
   onPin(i: number): void;
+  /** One of the user's own pins. */
+  onMyPin(id: string): void;
   onBackground(x: number, y: number): void;
   onMove(view: View): void;
 }
@@ -136,6 +139,32 @@ function drawArrow(): ImageData {
   return ctx.getImageData(0, 0, 28, 28);
 }
 
+/** The user's own pins: a gold teardrop with a white star, unlike any upstream icon. */
+function drawMyPin(): ImageData {
+  const [, ctx] = canvas(48, 60);
+  ctx.beginPath();
+  ctx.moveTo(24, 58);
+  ctx.bezierCurveTo(20, 46, 4, 36, 4, 22);
+  ctx.arc(24, 22, 20, Math.PI, 0);
+  ctx.bezierCurveTo(44, 36, 28, 46, 24, 58);
+  ctx.closePath();
+  ctx.fillStyle = '#ffd166';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#1a1406';
+  ctx.stroke();
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 ? 5 : 11;
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    ctx.lineTo(24 + r * Math.cos(a), 22 + r * Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#1a1406';
+  ctx.fill();
+  return ctx.getImageData(0, 0, 48, 60);
+}
+
 /** Numbered stop marker; the last stop gets a flag colour. */
 function drawStop(label: string, last: boolean): ImageData {
   const [, ctx] = canvas(56, 56);
@@ -210,7 +239,8 @@ export class LeonidaMap {
     addProtocol('pmtiles', protocol.tile);
     this.style = opts.style;
 
-    const tiles = (style: MapStyle) => `pmtiles://${location.origin}/tiles/leonida-${style}.pmtiles`;
+    const tileUrl = tileUrls(protocol);
+    const tiles = (style: MapStyle) => tileUrl[style];
     const pad = 0.3;
     const w = TILE_BOUNDS.maxX - TILE_BOUNDS.minX;
     const h = TILE_BOUNDS.maxY - TILE_BOUNDS.minY;
@@ -316,6 +346,7 @@ export class LeonidaMap {
     m.addSource('district', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addSource('route-stops', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addSource('my-pins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
     const found: ExpressionSpecification = ['boolean', ['feature-state', 'found'], false];
     m.addLayer({
@@ -438,6 +469,25 @@ export class LeonidaMap {
     });
 
     m.addLayer({
+      id: 'my-pins',
+      type: 'symbol',
+      source: 'my-pins',
+      layout: {
+        'icon-image': 'mypin',
+        'icon-anchor': 'bottom',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], toMapZoom(0), 0.55, toMapZoom(4), 0.8],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    });
+    m.on('click', 'my-pins', (e: MapLayerMouseEvent) => {
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      if (id) this.events.onMyPin(id);
+    });
+    m.on('mouseenter', 'my-pins', () => (m.getCanvas().style.cursor = 'pointer'));
+    m.on('mouseleave', 'my-pins', () => (m.getCanvas().style.cursor = ''));
+
+    m.addLayer({
       id: 'route-stops',
       type: 'symbol',
       source: 'route-stops',
@@ -467,7 +517,7 @@ export class LeonidaMap {
     m.on('mouseenter', 'clusters', () => (m.getCanvas().style.cursor = 'pointer'));
     m.on('mouseleave', 'clusters', () => (m.getCanvas().style.cursor = ''));
     m.on('click', (e) => {
-      const hit = m.queryRenderedFeatures(e.point, { layers: ['pins', 'dots', 'clusters'] });
+      const hit = m.queryRenderedFeatures(e.point, { layers: ['pins', 'dots', 'clusters', 'my-pins'] });
       if (hit.length) return;
       const { x, y } = fromLngLat(e.lngLat.lng, e.lngLat.lat);
       this.events.onBackground(x, y);
@@ -483,6 +533,8 @@ export class LeonidaMap {
     let image: ImageData;
     if (kind === 'cl') {
       image = drawCluster(Number(arg));
+    } else if (kind === 'mypin') {
+      image = drawMyPin();
     } else if (kind === 'route-arrow') {
       image = drawArrow();
     } else if (kind === 'stop' || kind === 'stopz') {
@@ -507,6 +559,7 @@ export class LeonidaMap {
     const src = this.map.getSource('pins') as GeoJSONSource | undefined;
     if (!src) return;
     void src.setData({ type: 'FeatureCollection', features: indexes.map((i) => this.features[i]!) });
+    this.map.removeFeatureState({ source: 'pins' });
     for (const i of found) this.map.setFeatureState({ source: 'pins', id: i }, { found: true });
   }
 
@@ -606,6 +659,30 @@ export class LeonidaMap {
       .setDOMContent(content)
       .addTo(this.map);
     return this.popup;
+  }
+
+  /** A popup at any point (for the user's own pins). */
+  openPopupAt(x: number, y: number, content: HTMLElement): Popup {
+    this.closePopup();
+    this.popup = new Popup({ offset: [0, -40], maxWidth: '320px', className: 'lm-popup', focusAfterOpen: false })
+      .setLngLat(lngLat(x, y))
+      .setDOMContent(content)
+      .addTo(this.map);
+    return this.popup;
+  }
+
+  /** The user's own pins, from the synced store. */
+  setMyPins(pins: { id: string; x: number; y: number }[]) {
+    const src = this.map.getSource('my-pins') as GeoJSONSource | undefined;
+    if (!src) return;
+    void src.setData({
+      type: 'FeatureCollection',
+      features: pins.map((p) => ({
+        type: 'Feature',
+        properties: { id: p.id },
+        geometry: { type: 'Point', coordinates: lngLat(p.x, p.y) },
+      })),
+    });
   }
 
   closePopup() {

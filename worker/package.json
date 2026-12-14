@@ -6,11 +6,16 @@
     "dev": "wrangler dev --port 8787",
     "build": "wrangler deploy --dry-run --outdir dist",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && tsc -p test",
     "db:migrate:local": "wrangler d1 migrations apply leonida-map --local"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261210.1",
     "wrangler": "4.173.1"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "^4.6.6"
   }
 }

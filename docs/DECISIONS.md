@@ -71,4 +71,52 @@ Date, decision, why. Keep it short.
   units (0.6 m). It ships pre-gzipped like pins.bin (182 KB gz) and loads only in the route worker, on first use.
 - **2026-12-14: Routes are saved in localStorage** until the D1 backend arrives in phase 4. Links use
   `?stops=<id>,p:<x>:<y>&mode=foot`.
+- **2026-12-14: Free plans only, no card on the Cloudflare account** (the owner's call). So no R2 and no Cloudflare
+  Access (Zero Trust may ask for a card at sign-up).
+- **2026-12-14: Sign-in is built into the Worker.** A passphrase (secret `LOGIN_PASSPHRASE`) gives a signed,
+  HttpOnly session cookie for 180 days (HMAC with secret `SESSION_KEY`; changing it signs every device out). Five
+  wrong tries lock sign-in for 15 minutes. Without the secrets the Worker serves only localhost and refuses
+  everything else. `/mcp` will get its own OAuth in phase 5.
+- **2026-12-14: Base map tiles are static files in 64 KiB parts** (`pipeline/finish-dist.ts`, `shared/tiles.ts`).
+  Workers static assets ignore HTTP Range requests (tried locally; Workers SDK issue #8967), and one file can't
+  pass 25 MiB. The app fetches whole parts and reads the archive across them; 1,993 files, well under the free
+  plan's 20,000. Tiles skip the Worker (`run_worker_first` excludes `/tiles/*`): they're upstream's public CC BY
+  tiles, and skipping keeps them fast and off the 100k requests/day count. Everything else needs sign-in.
+- **2026-12-14: Sync is one state read plus a queue of writes.** `GET /api/state` (ETag = a revision counter, so
+  "anything new?" is a 304) and `POST /api/ops` (batched, all or nothing). The app applies changes at once,
+  keeps unsent ones in localStorage and sends them when online. It syncs on change, on coming back online and
+  when the tab is shown again: no polling. Last write wins. Phase 2–3 progress on a device is sent up once.
+- **2026-12-14: Progress import matches exact names** (after tidying case, accents and punctuation) or ids. A
+  name shared by several places is listed, not guessed.
+- **2026-12-14: Worker tests run the real SQL** on Node's built-in SQLite (`worker/test/d1.ts`), so no extra
+  test dependency.
+- **2026-12-14: MCP connector is stateless, on the MCP SDK v2** (`@modelcontextprotocol/server`,
+  `createMcpHandler`): a new server per request, so the free plan needs no Durable Object for it. Older clients get
+  the SDK's stateless fallback.
+- **2026-12-14: Connector sign-in is OAuth with the site passphrase** (`@cloudflare/workers-oauth-provider`). Its
+  records live in a free KV namespace (`OAUTH_KV`); the /authorize page shows which app asks and where access goes,
+  and needs the passphrase (same lockout as the site). Claude registers itself (dynamic registration or a Client ID
+  Metadata Document). Access tokens last an hour, refresh tokens 90 days.
+- **2026-12-14: The Worker bundles raw pins, search index and road graph** (`data/worker/`, `data/graph.bin`, about
+  1 MB raw) and decodes each once per isolate; descriptions come from the static detail chunks
+  (`web/dist/data/details/`) through the assets binding. The 3 MB `data/index.json` is too big to load per isolate.
+- **2026-12-14: "Nearest" means nearest along the roads.** One road search from the start measures many targets
+  (`Router.costsFrom`), widening from the nearest by straight line until nothing further could beat them. Visiting
+  orders now cost one search per stop instead of one per pair (for the map too).
+- **2026-12-14: Trips of up to 25 stops are ordered over the roads in the Worker; bigger ones by straight lines**, to
+  stay near the free plan's CPU limit. The link opens the saved route, and the map's "Best order" refines it.
 - **Open: metres per game unit.** Assumed 1 m (so 1 map unit = 32 m). Confirm in game before trusting distances.
+
+## 2026-12-14: The map shows inside Claude as an MCP Apps card, instead of live mode
+
+Tools that show places (search, nearby, route, plan_route, show_on_map) attach a map card that Claude draws in the
+chat, where the owner can tap a place, mark it found, ask for directions or open the full map. This replaces Phase 6's
+live mode (a Durable Object pushing to an open map tab): staying inside Claude was what the owner wanted.
+
+- The card is our own small page (12.7 KB gz) with a hand-written postMessage bridge. The official
+  `@modelcontextprotocol/ext-apps` helper is ~130 KB gz alone.
+- It draws on a plain canvas, not MapLibre: the host's sandbox may refuse MapLibre's web workers, and the card
+  needs only tiles, pins and lines.
+- It reads the public base map parts from this site, so `/tiles/*` now sends `Access-Control-Allow-Origin: *`.
+  Tiles were already public (served before sign-in). Progress, notes and everything else still need sign-in; the
+  card changes them only through the connector's own tools, which need the OAuth token.
