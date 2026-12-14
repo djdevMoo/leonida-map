@@ -1,9 +1,23 @@
 import { districtAt, type District } from '../../shared/geo.ts';
 import { PinFlag } from '../../shared/pins.ts';
-import { categoryByKey, loadDistricts, loadPins, type Data } from './data.ts';
+import { categoryByKey, loadDetail, loadDistricts, loadPins, type Data } from './data.ts';
 import { renderDetail } from './detail.ts';
 import { debounce, fill, h, toast } from './dom.ts';
 import type { LeonidaMap, MapStyle } from './map.ts';
+import { fmtDuration } from '../../shared/route.ts';
+import { renderRoutePanel } from './route-panel.ts';
+import {
+  decodeStops,
+  deleteRoute,
+  encodeStops,
+  parseMode,
+  plan as planRoute,
+  saveRoute,
+  savedRoutes,
+  type Mode,
+  type Plan,
+  type Stop,
+} from './routing.ts';
 import { loadIndex, search, type Results } from './search.ts';
 import {
   defaultKinds,
@@ -47,6 +61,18 @@ class App {
   private districts: District[] = [];
   private snap: Snap = 'peek';
 
+  // Route planning
+  private panelView: 'home' | 'route' = 'home';
+  private stops: Stop[] = [];
+  private mode: Mode = 'drive';
+  private plan: Plan | null = null;
+  private planning = false;
+  private planError: string | null = null;
+  private keepStart = true;
+  private keepEnd = false;
+  private pickingPoint = false;
+  private pointCount = 0;
+
   private map: LeonidaMap;
   private data: Data;
   private panel!: HTMLElement;
@@ -61,6 +87,22 @@ class App {
     this.q = url.q;
     this.view = url.view;
     this.style = url.style;
+    const params = new URLSearchParams(location.search);
+    this.mode = parseMode(params.get('mode'));
+    const savedId = params.get('route');
+    const saved = savedId ? savedRoutes().find((r) => r.id === savedId) : undefined;
+    if (saved) {
+      this.stops = saved.stops;
+      this.mode = saved.mode;
+    } else if (params.get('stops')) {
+      this.stops = decodeStops(params.get('stops')!, (id) => {
+        const i = data.index.get(id);
+        return i === undefined
+          ? null
+          : { id, x: data.x[i]!, y: data.y[i]!, name: data.pins.meta.types[data.pins.type[i]!]! };
+      });
+    }
+    if (this.stops.length) this.panelView = 'route';
 
     this.buildChrome(root);
     const mapEl = root.querySelector<HTMLElement>('#map')!;
@@ -96,6 +138,11 @@ class App {
         this.map.select(this.highlighted);
       }
       if (url.id) this.select(data.index.get(url.id)!, { fly: true });
+      if (this.stops.length) {
+        // Links carry ids only; fill in the real names from the detail chunks.
+        this.stops = await Promise.all(this.stops.map((s) => (s.id ? this.stopFor(data.index.get(s.id)!) : s)));
+        await this.replan({ fit: !url.view });
+      }
       if (this.filters.district) {
         await this.ensureDistricts();
         const d = this.districts.find((x) => x.name === this.filters.district);
@@ -242,6 +289,7 @@ class App {
   private render() {
     if (this.selected !== null && isMobile()) this.renderMobileDetail();
     else if (this.q) void this.runSearch();
+    else if (this.panelView === 'route') this.renderRoute();
     else this.renderHome();
   }
 
@@ -292,6 +340,25 @@ class App {
 
     const totalFound = [...found.values()].reduce((a, b) => a + b, 0);
     this.viewEl.replaceChildren(
+      h(
+        'button',
+        { type: 'button', class: 'route-entry', onclick: () => this.showRoute() },
+        h('span', { class: 'route-entry-icon', 'aria-hidden': 'true' }, '↝'),
+        h(
+          'span',
+          null,
+          this.stops.length ? `Route · ${this.stops.length} stop${this.stops.length === 1 ? '' : 's'}` : 'Plan a route',
+        ),
+        h(
+          'span',
+          { class: 'muted small' },
+          this.plan && this.stops.length > 1
+            ? fmtKm(this.plan.metres)
+            : savedRoutes().length
+              ? `${savedRoutes().length} saved`
+              : '',
+        ),
+      ),
       h(
         'section',
         { class: 'progress' },
@@ -433,7 +500,7 @@ class App {
   }
 
   private refreshCounts() {
-    if (!this.q && this.selected === null) this.renderHome();
+    if (!this.q && this.selected === null && this.panelView === 'home') this.renderHome();
   }
 
   private async runSearch() {
@@ -531,6 +598,18 @@ class App {
                   ),
                   found && h('span', { class: 'result-check', 'aria-label': 'Found' }, '✓'),
                 ),
+                this.stops.length > 0 &&
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'mini-btn add-stop',
+                      'aria-label': `Add ${names[i] ?? 'this'} to the route`,
+                      title: 'Add to route',
+                      onclick: () => void this.addStop(i),
+                    },
+                    '＋',
+                  ),
               );
             }),
           ),
@@ -596,10 +675,7 @@ class App {
       this.renderMobileDetail();
       this.setSnap('half');
     } else {
-      const card = renderDetail(this.data, i, {
-        onFoundChange: (j, f) => this.onFoundChange(j, f),
-        onClose: () => this.closeDetail(),
-      });
+      const card = renderDetail(this.data, i, this.detailActions());
       const popup = this.map.openPopup(i, card);
       popup.on('close', () => {
         if (this.selected === i) {
@@ -614,10 +690,7 @@ class App {
 
   private renderMobileDetail() {
     if (this.selected === null) return;
-    const card = renderDetail(this.data, this.selected, {
-      onFoundChange: (j, f) => this.onFoundChange(j, f),
-      onClose: () => this.closeDetail(),
-    });
+    const card = renderDetail(this.data, this.selected, this.detailActions());
     this.viewEl.replaceChildren(card);
     this.scroller.scrollTop = 0;
   }
@@ -649,6 +722,18 @@ class App {
   }
 
   private onBackground(x: number, y: number) {
+    if (this.pickingPoint) {
+      this.pickingPoint = false;
+      this.pointCount++;
+      const stop: Stop = { id: null, x, y, name: `Map point ${this.pointCount}` };
+      // A point dropped while only a destination exists becomes the start.
+      if (this.stops.length === 1 && this.startWanted) this.stops.unshift(stop);
+      else this.stops.push(stop);
+      this.startWanted = false;
+      this.showRoute();
+      void this.replan({ fit: false });
+      return;
+    }
     if (this.picking) {
       this.picking = false;
       const name = districtAt(x, y, this.districts);
@@ -658,6 +743,215 @@ class App {
       return;
     }
     this.closeDetail();
+  }
+
+  // --- Routes
+
+  /** Set by "Route here" with no route yet: the next map point is the start. */
+  private startWanted = false;
+
+  private detailActions() {
+    return {
+      onFoundChange: (j: number, f: boolean) => this.onFoundChange(j, f),
+      onClose: () => this.closeDetail(),
+      onRouteHere: (j: number) => void this.routeHere(j),
+      onAddToRoute: (j: number) => void this.addStop(j),
+      routeStops: () => this.stops.length,
+    };
+  }
+
+  private async stopFor(i: number): Promise<Stop> {
+    const d = await loadDetail(this.data, i);
+    const { pins } = this.data;
+    return {
+      id: pins.ids[i]!,
+      x: this.data.x[i]!,
+      y: this.data.y[i]!,
+      name: d?.name ?? pins.meta.types[pins.type[i]!]!,
+    };
+  }
+
+  private async routeHere(i: number) {
+    const dest = await this.stopFor(i);
+    this.closeDetail();
+    if (this.stops.length && this.stops[0]!.id !== dest.id) {
+      // Keep the current start, go straight here.
+      this.stops = [this.stops[0]!, dest];
+    } else {
+      this.stops = [dest];
+      this.startWanted = true;
+      this.pickingPoint = true;
+      toast('Now pick a start: tap the map, or add a place with “Add to route”');
+    }
+    this.showRoute();
+    await this.replan({ fit: this.stops.length > 1 });
+  }
+
+  private async addStop(i: number) {
+    const stop = await this.stopFor(i);
+    if (this.stops.some((s) => s.id === stop.id)) {
+      toast(`${stop.name} is already on the route`);
+      return;
+    }
+    this.stops.push(stop);
+    this.startWanted = false;
+    if (this.selected === i) this.closeDetail();
+    if (this.q) this.clearSearch();
+    toast(`Added ${stop.name} as stop ${this.stops.length}`);
+    this.showRoute();
+    await this.replan({ fit: false });
+  }
+
+  private showRoute() {
+    this.panelView = 'route';
+    if (this.q) this.clearSearch();
+    if (!(this.selected !== null && isMobile())) this.renderRoute();
+    if (isMobile() && this.snap === 'peek') this.setSnap('half');
+  }
+
+  private renderRoute() {
+    this.viewEl.replaceChildren(
+      renderRoutePanel({
+        stops: this.stops,
+        mode: this.mode,
+        plan: this.plan,
+        busy: this.planning,
+        error: this.planError,
+        keepStart: this.keepStart,
+        keepEnd: this.keepEnd,
+        pickingPoint: this.pickingPoint,
+        onMode: (m) => {
+          this.mode = m;
+          void this.replan({ fit: false });
+        },
+        onRemove: (i) => {
+          this.stops.splice(i, 1);
+          void this.replan({ fit: false });
+        },
+        onMove: (from, to) => {
+          const [s] = this.stops.splice(from, 1);
+          this.stops.splice(to, 0, s!);
+          void this.replan({ fit: false });
+        },
+        onKeep: (a, b) => {
+          this.keepStart = a;
+          this.keepEnd = b;
+          this.renderRoute();
+        },
+        onOptimise: () => void this.replan({ fit: false, optimise: true }),
+        onAddPoint: () => {
+          this.pickingPoint = !this.pickingPoint;
+          if (this.pickingPoint) {
+            toast('Tap the map to drop a stop');
+            if (isMobile()) this.setSnap('peek');
+          }
+          this.renderRoute();
+        },
+        onFocusStop: (i) => {
+          const s = this.stops[i]!;
+          this.map.flyTo(s.x, s.y, 5);
+          if (isMobile()) this.setSnap('peek');
+        },
+        onStep: (x, y) => {
+          this.map.flyTo(x, y, 5.5);
+          if (isMobile()) this.setSnap('peek');
+        },
+        onSave: (name) => {
+          const r = saveRoute(name, this.stops, this.mode);
+          toast(`Saved “${r.name}”`);
+          this.renderRoute();
+        },
+        onOpenSaved: (r) => {
+          this.stops = r.stops.map((s) => ({ ...s }));
+          this.mode = r.mode;
+          void this.replan({ fit: true });
+        },
+        onDeleteSaved: (id) => {
+          const r = savedRoutes().find((x) => x.id === id);
+          deleteRoute(id);
+          this.renderRoute();
+          if (r)
+            toast(`Deleted “${r.name}”`, {
+              label: 'Undo',
+              run: () => {
+                saveRoute(r.name, r.stops, r.mode);
+                this.renderRoute();
+              },
+            });
+        },
+        onCopyLink: () => {
+          const qs = new URLSearchParams({ stops: encodeStops(this.stops) });
+          if (this.mode !== 'drive') qs.set('mode', this.mode);
+          const link = `${location.origin}/?${qs.toString().replace(/%2C/g, ',').replace(/%3A/g, ':')}`;
+          void navigator.clipboard.writeText(link).then(
+            () => toast('Route link copied'),
+            () => toast(link),
+          );
+        },
+        onClear: () => {
+          const before = this.stops;
+          this.stops = [];
+          this.plan = null;
+          this.pickingPoint = false;
+          void this.replan({ fit: false });
+          toast('Route cleared', {
+            label: 'Undo',
+            run: () => {
+              this.stops = before;
+              void this.replan({ fit: false });
+            },
+          });
+        },
+        onClose: () => {
+          this.panelView = 'home';
+          this.pickingPoint = false;
+          this.renderHome();
+        },
+      }),
+    );
+  }
+
+  /** Re-plan after any change to the stops or mode, redraw, and update the panel and link. */
+  private async replan(opts: { fit: boolean; optimise?: boolean }) {
+    this.planError = null;
+    this.syncUrl();
+    if (this.stops.length < 2) {
+      this.plan = null;
+      this.map.setRoute(null, this.stops);
+      if (this.panelView === 'route') this.render();
+      return;
+    }
+    this.planning = true;
+    if (this.panelView === 'route') this.render();
+    try {
+      const result = await planRoute(
+        this.stops,
+        this.mode,
+        opts.optimise ? { fixedStart: this.keepStart, fixedEnd: this.keepEnd } : undefined,
+      );
+      if (!result) return; // a newer request replaced this one
+      if (result.order) {
+        const before = this.plan?.seconds;
+        this.stops = result.order.map((i) => this.stops[i]!);
+        toast(
+          before && result.seconds < before - 5
+            ? `Reordered: about ${fmtDuration(before - result.seconds)} quicker`
+            : 'This order is already the quickest one found',
+        );
+      }
+      this.plan = result;
+      this.map.setRoute(result, this.stops);
+      if (opts.fit) {
+        const pts = result.legs.flatMap((l) => l.line);
+        this.map.fit(pts.length ? pts : this.stops.map((s) => [s.x, s.y]), this.padding(), 5.5);
+      }
+    } catch (err) {
+      this.planError = `Couldn't plan the route: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this.planning = false;
+      this.syncUrl();
+      if (this.panelView === 'route') this.render();
+    }
   }
 
   // --- Filters
@@ -699,6 +993,11 @@ class App {
       view: this.selected === null ? this.view : null,
       filters: this.filters,
       style: this.style,
+      route: this.stops.length ? { stops: encodeStops(this.stops), mode: this.mode } : null,
     });
   }, 250);
+}
+
+function fmtKm(metres: number): string {
+  return metres < 950 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 }

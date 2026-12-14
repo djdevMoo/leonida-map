@@ -6,6 +6,12 @@ import { store } from './store.ts';
 export interface DetailActions {
   onFoundChange(i: number, found: boolean): void;
   onClose(): void;
+  /** Start a route that ends here. */
+  onRouteHere(i: number): void;
+  /** Add this place as the next stop of the current route. */
+  onAddToRoute(i: number): void;
+  /** Whether a route is being planned (changes the second button's wording). */
+  routeStops(): number;
 }
 
 function shareLink(id: string): string {
@@ -70,6 +76,16 @@ export function renderDetail(data: Data, i: number, actions: DetailActions): HTM
     ),
     body,
     h('div', { class: 'detail-actions' }, foundBtn),
+    h(
+      'div',
+      { class: 'detail-route' },
+      h('button', { type: 'button', class: 'route-btn', onclick: () => actions.onRouteHere(i) }, '↗ Route here'),
+      h(
+        'button',
+        { type: 'button', class: 'route-btn', onclick: () => actions.onAddToRoute(i) },
+        actions.routeStops() ? `＋ Add as stop ${actions.routeStops() + 1}` : '＋ Add to route',
+      ),
+    ),
     note,
     h(
       'footer',

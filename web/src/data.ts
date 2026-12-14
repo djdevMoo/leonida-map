@@ -1,5 +1,6 @@
 import type { District } from '../../shared/geo.ts';
 import { decodePins, detailChunk, pinX, pinY, type Pins } from '../../shared/pins.ts';
+import { fetchGzipped } from './bytes.ts';
 import categoriesJson from './generated/categories.json';
 import districtsUrl from './generated/districts.json?url';
 import pinsUrl from './generated/pins.bin.gz?url';
@@ -41,16 +42,7 @@ export interface Data {
 }
 
 export async function loadPins(): Promise<Data> {
-  const res = await fetch(pinsUrl);
-  if (!res.ok) throw new Error(`Could not load pins (${res.status})`);
-  // Pre-gzipped at build time. Some servers label .gz files Content-Encoding: gzip and the browser has already
-  // unpacked them; others send the bytes as they are. The gzip magic number tells which.
-  let raw = new Uint8Array(await res.arrayBuffer());
-  if (raw[0] === 0x1f && raw[1] === 0x8b) {
-    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
-    raw = new Uint8Array(await new Response(stream).arrayBuffer());
-  }
-  const pins = decodePins(raw);
+  const pins = decodePins(await fetchGzipped(pinsUrl));
   const n = pins.meta.count;
   const x = new Float32Array(n);
   const y = new Float32Array(n);

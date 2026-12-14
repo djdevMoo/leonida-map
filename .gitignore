@@ -15,3 +15,4 @@ data/cache/
 web/public/icons/
 e2e/screenshots/
 .probe.mjs
+data/graph.bin

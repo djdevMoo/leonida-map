@@ -64,7 +64,7 @@ export function visibleIndexes(data: Data, f: Filters): number[] {
 }
 
 // --- Deep links: /?id= ?ids= ?q= ?view=z/x/y ?kinds= ?district= ?found= ?confidence= ?ultimate=0 ?style=day
-// (?route= arrives with routing in phase 3.)
+// Routes: ?stops=a,b,p:x:y &mode=foot, or ?route=<saved id> (see routing.ts).
 
 export interface UrlState {
   id: string | null;
@@ -73,6 +73,8 @@ export interface UrlState {
   view: View | null;
   filters: Filters;
   style: 'night' | 'day';
+  /** Current route, written back as ?stops=…&mode=… (read by the app via routing.ts). */
+  route?: { stops: string; mode: string } | null;
 }
 
 export function readUrl(data: Data, search = location.search): UrlState {
@@ -120,7 +122,11 @@ export function writeUrl(data: Data, s: UrlState): void {
   if (!s.filters.ultimate) p.set('ultimate', '0');
   if (s.filters.district) p.set('district', s.filters.district);
   if (s.style === 'day') p.set('style', 'day');
+  if (s.route) {
+    p.set('stops', s.route.stops);
+    if (s.route.mode !== 'drive') p.set('mode', s.route.mode);
+  }
   if (s.view) p.set('view', `${s.view.zoom.toFixed(2)}/${s.view.x.toFixed(1)}/${s.view.y.toFixed(1)}`);
-  const qs = p.toString().replace(/%2C/g, ',').replace(/%2F/g, '/');
+  const qs = p.toString().replace(/%2C/g, ',').replace(/%2F/g, '/').replace(/%3A/g, ':');
   history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
 }

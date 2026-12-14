@@ -20,6 +20,7 @@ import type { District } from '../../shared/geo.ts';
 import { NO_ICON, PinFlag } from '../../shared/pins.ts';
 import { TILE_BOUNDS, fromLngLat, toAppZoom, toLngLat, toMapZoom } from '../../shared/projection.ts';
 import { categories, categoryByKey, type Data } from './data.ts';
+import type { Plan, Stop } from './routing.ts';
 import type { View } from './state.ts';
 
 /** Clusters up to this app zoom; single points (dots) after it; pin icons from PIN_ZOOM. */
@@ -115,6 +116,42 @@ function addRing(ctx: CanvasRenderingContext2D) {
   ctx.arc(ICON_W / 2, 25, 25.5, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
+}
+
+/** Chevron drawn along the route line, pointing the way (symbols on a line face along it, to the right). */
+function drawArrow(): ImageData {
+  const [, ctx] = canvas(28, 28);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(10, 7);
+  ctx.lineTo(18, 14);
+  ctx.lineTo(10, 21);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(11,14,20,0.55)';
+  ctx.stroke();
+  ctx.lineWidth = 3.6;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  return ctx.getImageData(0, 0, 28, 28);
+}
+
+/** Numbered stop marker; the last stop gets a flag colour. */
+function drawStop(label: string, last: boolean): ImageData {
+  const [, ctx] = canvas(56, 56);
+  ctx.beginPath();
+  ctx.arc(28, 28, 22, 0, Math.PI * 2);
+  ctx.fillStyle = last ? '#ff6fae' : '#7c5cff';
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = '700 24px system-ui,-apple-system,"Segoe UI",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 28, 29.5);
+  return ctx.getImageData(0, 0, 56, 56);
 }
 
 function drawCluster(count: number): ImageData {
@@ -277,6 +314,8 @@ export class LeonidaMap {
     });
     m.addSource('sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addSource('district', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addSource('route-stops', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
     const found: ExpressionSpecification = ['boolean', ['feature-state', 'found'], false];
     m.addLayer({
@@ -290,6 +329,58 @@ export class LeonidaMap {
       type: 'line',
       source: 'district',
       paint: { 'line-color': '#ff6fae', 'line-width': 2, 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] },
+    });
+    // Route: under the pins, over the base map. Road legs get a casing and arrows; walks are dashed.
+    const road: ExpressionSpecification = ['==', ['get', 'k'], 'road'];
+    const width = (base: number): ExpressionSpecification => [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      toMapZoom(0),
+      base * 0.6,
+      toMapZoom(4),
+      base,
+      toMapZoom(6),
+      base * 1.6,
+    ];
+    m.addLayer({
+      id: 'route-casing',
+      type: 'line',
+      source: 'route',
+      filter: road,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#0b0e14', 'line-width': width(9), 'line-opacity': 0.85 },
+    });
+    m.addLayer({
+      id: 'route-line',
+      type: 'line',
+      source: 'route',
+      filter: road,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#4fd1ff', 'line-width': width(5) },
+    });
+    m.addLayer({
+      id: 'route-walk',
+      type: 'line',
+      source: 'route',
+      filter: ['==', ['get', 'k'], 'walk'],
+      layout: { 'line-cap': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': width(3.5), 'line-dasharray': [0.1, 2] },
+    });
+    m.addLayer({
+      id: 'route-arrows',
+      type: 'symbol',
+      source: 'route',
+      filter: road,
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 90,
+        'icon-image': 'route-arrow',
+        'icon-size': 0.9,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-rotation-alignment': 'map',
+      },
     });
     m.addLayer({
       id: 'clusters',
@@ -346,6 +437,18 @@ export class LeonidaMap {
       },
     });
 
+    m.addLayer({
+      id: 'route-stops',
+      type: 'symbol',
+      source: 'route-stops',
+      layout: {
+        'icon-image': ['get', 'img'],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'symbol-sort-key': ['get', 'n'],
+      },
+    });
+
     for (const layer of ['pins', 'dots']) {
       m.on('click', layer, (e: MapLayerMouseEvent) => {
         const f = e.features?.[0];
@@ -380,6 +483,10 @@ export class LeonidaMap {
     let image: ImageData;
     if (kind === 'cl') {
       image = drawCluster(Number(arg));
+    } else if (kind === 'route-arrow') {
+      image = drawArrow();
+    } else if (kind === 'stop' || kind === 'stopz') {
+      image = drawStop(arg, kind === 'stopz');
     } else if (kind === 'badge' || kind === 'badgec' || kind === 'pin' || kind === 'pinc') {
       const [, ctx] = canvas(ICON_W, ICON_H);
       if (kind.startsWith('pin')) {
@@ -401,6 +508,39 @@ export class LeonidaMap {
     if (!src) return;
     void src.setData({ type: 'FeatureCollection', features: indexes.map((i) => this.features[i]!) });
     for (const i of found) this.map.setFeatureState({ source: 'pins', id: i }, { found: true });
+  }
+
+  /** Draw a planned route (or just its stops while there's only one). Null clears it. */
+  setRoute(plan: Plan | null, stops: Stop[]) {
+    const line = this.map.getSource('route') as GeoJSONSource | undefined;
+    const pts = this.map.getSource('route-stops') as GeoJSONSource | undefined;
+    if (!line || !pts) return;
+    const ll = (xy: [number, number][]) => xy.map(([x, y]) => lngLat(x, y));
+    const lines: Feature[] = [];
+    for (const leg of plan?.legs ?? []) {
+      if (leg.line.length > 1)
+        lines.push({
+          type: 'Feature',
+          properties: { k: 'road' },
+          geometry: { type: 'LineString', coordinates: ll(leg.line) },
+        });
+      for (const w of [leg.walkStart, leg.walkEnd])
+        if (w)
+          lines.push({
+            type: 'Feature',
+            properties: { k: 'walk' },
+            geometry: { type: 'LineString', coordinates: ll(w) },
+          });
+    }
+    void line.setData({ type: 'FeatureCollection', features: lines });
+    void pts.setData({
+      type: 'FeatureCollection',
+      features: stops.map((s, i) => ({
+        type: 'Feature',
+        properties: { n: i, img: `${i === stops.length - 1 && stops.length > 1 ? 'stopz' : 'stop'}:${i + 1}` },
+        geometry: { type: 'Point', coordinates: lngLat(s.x, s.y) },
+      })),
+    });
   }
 
   setFound(i: number, found: boolean) {

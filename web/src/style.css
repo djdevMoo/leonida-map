@@ -614,6 +614,285 @@ select option {
   font-variant-numeric: tabular-nums;
 }
 
+/* --- Route */
+.route-entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(79, 209, 255, 0.4);
+  background: rgba(79, 209, 255, 0.1);
+  font-weight: 600;
+  text-align: left;
+}
+
+.route-entry .muted {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.route-entry-icon {
+  color: #4fd1ff;
+  font-size: 20px;
+}
+
+.route-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.route-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.stops {
+  list-style: none;
+  margin: 12px 0 8px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.stop {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 2px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+
+.stop.dragging {
+  position: relative;
+  z-index: 2;
+  background: rgba(124, 92, 255, 0.25);
+  box-shadow: var(--shadow);
+}
+
+.stop-handle {
+  flex: none;
+  width: 22px;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.stop-n {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #7c5cff;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.stop-n.is-last {
+  background: var(--accent);
+}
+
+.stop-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.stop-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stop-leg {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stop-move {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.mini-btn {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.mini-btn:hover:not(:disabled),
+.mini-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg);
+}
+
+.mini-btn:disabled {
+  opacity: 0.25;
+}
+
+.chip:disabled {
+  opacity: 0.4;
+}
+
+.route-tools,
+.keep {
+  margin: 8px 0;
+}
+
+.route-summary {
+  margin: 12px 0 4px;
+  font-size: 16px;
+}
+
+.route-summary.error {
+  color: #ff8a8a;
+  font-size: 14px;
+}
+
+.route-hint {
+  margin: 12px 2px;
+  line-height: 1.45;
+}
+
+.route-steps h3,
+.saved-routes h3 {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.route-steps details {
+  margin-bottom: 6px;
+}
+
+.route-steps summary {
+  cursor: pointer;
+  padding: 6px 2px;
+  font-weight: 600;
+}
+
+.step-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0 0 0 4px;
+  border-left: 2px solid rgba(79, 209, 255, 0.35);
+}
+
+.step {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  line-height: 1.35;
+  font-size: 13.5px;
+}
+
+.step:hover,
+.step:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.step-foot {
+  color: #cfd6ff;
+  font-style: italic;
+}
+
+.route-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.save-route {
+  display: flex;
+  gap: 8px;
+}
+
+.save-route input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.link-btn.danger {
+  color: #ff8a8a;
+  margin-left: auto;
+}
+
+.saved {
+  display: flex;
+  align-items: center;
+}
+
+.result-list li {
+  position: relative;
+}
+
+.add-stop {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #4fd1ff;
+  font-size: 18px;
+}
+
+.detail-route {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.route-btn {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(79, 209, 255, 0.4);
+  background: rgba(79, 209, 255, 0.1);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
 /* MapLibre popup restyled as a glass card */
 .lm-popup .maplibregl-popup-content {
   border-radius: var(--radius);

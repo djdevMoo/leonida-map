@@ -18,6 +18,8 @@ export default defineConfig({
       },
     },
   },
+  // The route worker imports shared code, so it's built as an ES module worker.
+  worker: { format: 'es' },
   server: {
     port: 5173,
     proxy: {

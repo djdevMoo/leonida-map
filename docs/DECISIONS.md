@@ -57,4 +57,18 @@ Date, decision, why. Keep it short.
   launcher fails on this Windows machine.
 - **2026-12-13: Lighthouse mobile ≥ 95 isn't reachable with MapLibre on a first visit.** See the phase 2 report:
   MapLibre's 444 KB (main + worker) and its start-up work set the floor. Our own code is 27 KB with one 90 ms task.
+- **2026-12-14: Road joins.** Upstream roads are separate lines that rarely share end points, so `pnpm graph`
+  joins a loose end to the nearest vertex or segment within 0.5 units (16 m). Then it takes a second, careful pass
+  to 0.75 units: only straight ahead, within 45° of the road's heading, and never onto or off a highway. A plain 0.75
+  radius would join 39 streets onto highways that cross over them. Roads that cross without a shared vertex never
+  join (bridges). `data/no-junction.json` vetoes bad joins; `data/graph-report.md` logs the stats and the 114 joins
+  near "Under the bridge" spots to review.
+- **2026-12-14: Routes may start and end with a walk.** A location can sit off the road (a card behind a fence).
+  Routing considers every road within 3 units of each end, with walking costed at 5 km/h. Walks over 1 unit are drawn
+  dashed and named in the steps. Driving speeds: highway 100, main 80, street 60, minor 40 km/h; "No dirt roads"
+  makes minor roads 4× as costly. Best order minimises time, not distance.
+- **2026-12-14: `graph.bin`** is our own varint format (`shared/graph.ts`), with geometry simplified to 0.02
+  units (0.6 m). It ships pre-gzipped like pins.bin (182 KB gz) and loads only in the route worker, on first use.
+- **2026-12-14: Routes are saved in localStorage** until the D1 backend arrives in phase 4. Links use
+  `?stops=<id>,p:<x>:<y>&mode=foot`.
 - **Open: metres per game unit.** Assumed 1 m (so 1 map unit = 32 m). Confirm in game before trusting distances.
