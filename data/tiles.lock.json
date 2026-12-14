@@ -1,0 +1,15 @@
+{
+  "source": "https://github.com/fbritoferreira/gta6/releases/tag/tiles",
+  "files": {
+    "leonida-night.pmtiles": {
+      "bytes": 57120645,
+      "sha256": "5001d8857ddd0309e15e1db839cc1add20b249972667a116583920ff69f7547e",
+      "fetched_at": "2026-12-13T23:04:15.299Z"
+    },
+    "leonida-day.pmtiles": {
+      "bytes": 73406858,
+      "sha256": "1bcd0b702f064d2ffd138df18d129ebd5e696735aad24d0dd37084afd9f82df8",
+      "fetched_at": "2026-12-13T23:04:18.078Z"
+    }
+  }
+}

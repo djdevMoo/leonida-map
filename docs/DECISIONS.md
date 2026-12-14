@@ -1,0 +1,74 @@
+# Decisions
+
+Date, decision, why. Keep it short.
+
+- **2026-12-13: The zip copy of BRIEF.md is the source of truth.** A second copy in Downloads differed in two lines.
+  The zip copy has "Routing runs in a Web Worker" (phase 3) and points phase 6 at the section 7 budgets, which matches
+  the rest of the brief.
+- **2026-12-13: TypeScript 6.0, not 7.** typescript-eslint 8.75 supports TypeScript below 6.1 only.
+- **2026-12-13: Pipeline scripts run on Node's built-in TypeScript type stripping** (`node file.ts`). That means no
+  tsx or ts-node dependency. Code uses erasable syntax only (`erasableSyntaxOnly`) and imports with `.ts` extensions.
+- **2026-12-13: `shared/` holds code used by the pipeline, web and worker**, starting with `coords.ts`. It is imported
+  by relative path rather than published as a workspace package.
+- **2026-12-13: `pnpm run deploy`, not `pnpm deploy`.** `pnpm deploy` is a built-in pnpm command, so the script must be
+  run with `run`.
+- **2026-12-13: Size budgets live in `pipeline/check-size.ts`** and run in CI after the build. A budget whose output
+  file doesn't exist yet is reported as "not built yet" rather than passing silently.
+- **2026-12-13: D1 `database_id` is a placeholder** until phase 4 creates the real database. `wrangler dev` uses a
+  local copy, so phases 0 to 3 don't need a Cloudflare account.
+- **2026-12-13: The pinned upstream copy is committed** (`data/upstream/`, 9.5 MB, marked `-text` so bytes never
+  change). Upstream has rewritten its history before (it has a `.filter-repo-expr.txt`), so a pinned commit could
+  disappear. CI checks the copy against the SHA-256 hashes in `upstream.lock.json` without using the network.
+- **2026-12-13: Overrides and area assignment happen at load time** (`pipeline/lib/load.ts`), not by editing
+  `data/upstream/`. The upstream copy always matches the lock, and every consumer sees the same corrected data.
+- **2026-12-13: Missing areas come from `districts.json` only.** 3,575 are filled that way. 2,793 points lie outside all
+  10 district outlines (mostly countryside) and stay without an area. Upstream `region` codes such as `grassrivers`
+  have no display names to map them to, so they aren't used as areas.
+- **2026-12-13: Duplicates are reported, never removed.** Same kind within 0.25 units with the same base name: 18
+  pairs, likely real duplicates. Different names at one spot (242 pairs) look like shared spawn points. Kind+name
+  groups of 2–4 are possible alternate spawns. Groups of 5 or more are generic names ("Yellow Loot Box").
+- **2026-12-13: Generated data is built, not committed.** `pnpm index` writes `pins.bin`, `search.json` and detail
+  chunks to `web/src/generated/`, plus `data/index.json` for the Worker. `pnpm build` runs it first. All outputs share
+  one order (sorted by id), so a pin index means the same location everywhere.
+- **2026-12-13: Detail chunks use a 32-unit grid.** The 64-unit grid's largest chunk (Vice City) was 47 KB gzipped
+  per first popup. At 32 units it's 22 KB, across 170 chunks.
+- **2026-12-13: The search index holds names plus an inverted index of description words** not already in the name.
+  It's 138 KB of the 150 KB budget. If phase 2 needs headroom, binary varint postings are the next step.
+- **2026-12-13: Base map is upstream's PMTiles, night and day.** `pnpm tiles` downloads the two archives (124 MB)
+  from upstream's `tiles` release into `data/tiles/` (gitignored); `data/tiles.lock.json` pins their sha256. In
+  dev and `vite preview` a small middleware serves them with Range support. In production they go to R2 (phase 4).
+- **2026-12-13: Projection constants come from the PMTiles header**, not upstream's app code: a 8192-unit square
+  world, offset 3072, 512 px tiles, app zoom = MapLibre zoom − 4 (`shared/projection.ts`, tested).
+- **2026-12-13: Pin filters rebuild the clustered source's data, not layer filters.** The brief asks for layer
+  filter expressions, but a clustered source counts every point whatever the layer filter, so cluster numbers
+  would include hidden kinds. Rebuilding from the prebuilt feature array is a few ms; found state stays in
+  feature-state, so marking found doesn't rebuild anything.
+- **2026-12-13: Pin icons are upstream's WebP pins.** Kinds without their own icon use a keyword stand-in
+  (card → collectible card), then the most-used icon of their group; 248 pins get a plain coloured badge.
+  Community entries get a dashed ring (icons) or a hollow dot (far zoom). Images are drawn on demand.
+- **2026-12-13: No screenshots on locations.** Upstream's screenshots are often inaccurate and only some
+  locations have one, so the app doesn't show them (the owner's call). Other map sites' images aren't an option: their
+  terms forbid scraping. The `screenshot` field stays in `data/upstream/` but isn't built or served; pin flag bit 4
+  is free.
+- **2026-12-13: `pins.bin` ships pre-gzipped.** Cloudflare doesn't compress `application/octet-stream`, so the raw
+  228 KB would go over the wire. The client unpacks it with `DecompressionStream` (64 KB on the wire).
+- **2026-12-13: Playwright drives the acceptance checks** (`pnpm e2e`, against `vite preview`). Not in CI yet:
+  it needs the 124 MB of tiles. Lighthouse runs through Playwright's Chromium (`pnpm lighthouse`), because its own
+  launcher fails on this Windows machine.
+- **2026-12-13: Lighthouse mobile ≥ 95 isn't reachable with MapLibre on a first visit.** See the phase 2 report:
+  MapLibre's 444 KB (main + worker) and its start-up work set the floor. Our own code is 27 KB with one 90 ms task.
+- **2026-12-14: Road joins.** Upstream roads are separate lines that rarely share end points, so `pnpm graph`
+  joins a loose end to the nearest vertex or segment within 0.5 units (16 m). Then it takes a second, careful pass
+  to 0.75 units: only straight ahead, within 45° of the road's heading, and never onto or off a highway. A plain 0.75
+  radius would join 39 streets onto highways that cross over them. Roads that cross without a shared vertex never
+  join (bridges). `data/no-junction.json` vetoes bad joins; `data/graph-report.md` logs the stats and the 114 joins
+  near "Under the bridge" spots to review.
+- **2026-12-14: Routes may start and end with a walk.** A location can sit off the road (a card behind a fence).
+  Routing considers every road within 3 units of each end, with walking costed at 5 km/h. Walks over 1 unit are drawn
+  dashed and named in the steps. Driving speeds: highway 100, main 80, street 60, minor 40 km/h; "No dirt roads"
+  makes minor roads 4× as costly. Best order minimises time, not distance.
+- **2026-12-14: `graph.bin`** is our own varint format (`shared/graph.ts`), with geometry simplified to 0.02
+  units (0.6 m). It ships pre-gzipped like pins.bin (182 KB gz) and loads only in the route worker, on first use.
+- **2026-12-14: Routes are saved in localStorage** until the D1 backend arrives in phase 4. Links use
+  `?stops=<id>,p:<x>:<y>&mode=foot`.
+- **Open: metres per game unit.** Assumed 1 m (so 1 map unit = 32 m). Confirm in game before trusting distances.

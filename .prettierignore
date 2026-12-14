@@ -1,0 +1,13 @@
+dist/
+.wrangler/
+coverage/
+pnpm-lock.yaml
+data/upstream/
+CLAUDE.md
+docs/BRIEF.md
+docs/SETUP.md
+data/report.md
+data/index.json
+web/src/generated/
+web/public/icons/
+data/graph-report.md

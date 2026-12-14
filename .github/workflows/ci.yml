@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Upstream data matches the lock
+        run: pnpm sync --check
+      - name: Data checks
+        run: pnpm check-data
+      - run: pnpm lint
+      - run: pnpm format:check
+      - name: Build generated data (the web app imports it)
+        run: pnpm index && pnpm graph
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Size budgets
+        run: pnpm size

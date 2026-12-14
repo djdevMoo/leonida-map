@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "leonida-map",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Static files are served without running the Worker, except for these paths.
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "leonida-map",
+      // Placeholder until phase 4 creates the real database (`wrangler d1 create leonida-map`).
+      // Local dev (`wrangler dev`) keeps its own copy in .wrangler/ and doesn't need the real id.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "observability": { "enabled": true },
+  "send_metrics": false,
+}

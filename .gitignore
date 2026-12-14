@@ -8,3 +8,11 @@ dist/
 coverage/
 playwright-report/
 test-results/
+web/src/generated/
+data/index.json
+data/tiles/
+data/cache/
+web/public/icons/
+e2e/screenshots/
+.probe.mjs
+data/graph.bin

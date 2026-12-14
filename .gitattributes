@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.bin binary
+*.pmtiles binary
+data/upstream/** -text
