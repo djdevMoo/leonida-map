@@ -1,13 +1,20 @@
 /**
- * One Worker for the whole site: static files (web/dist, including the map tiles), the JSON API and, in phase 5,
- * the MCP server. Every path except the sign-in page and the health check needs a signed-in session (auth.ts).
+ * One Worker for the whole site: static files (web/dist, including the map tiles), the JSON API and the MCP server.
+ * Every path except the sign-in page and the health check needs a signed-in session (auth.ts); /mcp and the OAuth
+ * endpoints have their own sign-in instead (oauth.ts), since Claude can't hold the site's cookie.
  */
+import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { getState, json, postOps } from './api.ts';
 import { authConfigured, isLocal, login, loginPage, sessionCookie, signedIn } from './auth.ts';
+import { provider } from './oauth.ts';
 
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  /** OAuth clients, grants and tokens for the MCP connector (hashed; see oauth.ts). */
+  OAUTH_KV: KVNamespace;
+  /** Set by the OAuth provider for the /authorize page. */
+  OAUTH_PROVIDER: OAuthHelpers;
   /** Secrets (`wrangler secret put …`). Without them only localhost is let in. */
   LOGIN_PASSPHRASE?: string;
   SESSION_KEY?: string;
@@ -63,9 +70,6 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  // MCP arrives in phase 5 with its own OAuth sign-in (Claude can't hold this cookie).
-  if (pathname === '/mcp' || pathname.startsWith('/mcp/')) return json({ error: 'not_found' }, 404);
-
   if (!(await signedIn(request, env))) {
     if (pathname.startsWith('/api/')) return json({ error: 'signed_out' }, 401);
     const navigation = method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
@@ -85,5 +89,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  fetch: (request, env) => handle(request, env),
+  fetch(request, env, ctx) {
+    // Deployed without its secrets: the connector stays shut too.
+    const url = new URL(request.url);
+    if (!authConfigured(env) && !isLocal(url)) return handle(request, env);
+    return provider(url.origin, handle).fetch(request, env, ctx);
+  },
 } satisfies ExportedHandler<Env>;

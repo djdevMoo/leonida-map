@@ -1,8 +1,11 @@
 /**
- * Runs after `vite build`: splits each base map archive in data/tiles/ into parts under web/dist/tiles/ (see
- * shared/tiles.ts). Without data/tiles (CI), it says so and writes nothing: the site then has no base map.
+ * Runs after `vite build`:
+ * - splits each base map archive in data/tiles/ into parts under web/dist/tiles/ (see shared/tiles.ts). Without
+ *   data/tiles (CI), it says so: the site then has no base map.
+ * - copies the popup detail chunks to web/dist/data/details/<cell>.json, a fixed path the Worker's MCP tools can
+ *   read through its assets binding (the app's own copies have hashed names).
  */
-import { closeSync, existsSync, mkdirSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PART_BYTES, archiveBase, partCount, partPath } from '../shared/tiles.ts';
 import { at, readJson } from './lib/paths.ts';
@@ -30,3 +33,7 @@ for (const [file, info] of Object.entries(lock.files)) {
   closeSync(fd);
 }
 console.log(`Base map split into ${wrote} parts of ${PART_BYTES / 1024} KiB in web/dist/tiles/`);
+
+rmSync(join(OUT, 'data'), { recursive: true, force: true });
+cpSync(at('web/src/generated/details'), join(OUT, 'data/details'), { recursive: true });
+console.log('Detail chunks copied to web/dist/data/details/');

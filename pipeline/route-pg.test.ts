@@ -98,6 +98,21 @@ describe('Port Gellhorn test routes', () => {
     expect(crossings).toBeGreaterThan(0);
   });
 
+  it('one search to many points gives the same times as routing to each', () => {
+    const targets = [STARLET, AXIOM_JUMP, JADA_CARD, BOCAMAR_BRIDGE];
+    for (const mode of ['drive', 'foot', 'drive-no-minor'] as const) {
+      const many = router.costsFrom(DELIGHTS, targets, mode);
+      targets.forEach((t, i) => expect(many[i]).toBeCloseTo(router.route(DELIGHTS, t, mode).seconds, 3));
+    }
+    // Stopping early still settles the nearest ones correctly and leaves the far ones out.
+    const all = router.costsFrom(DELIGHTS, targets, 'drive');
+    const two = router.costsFrom(DELIGHTS, targets, 'drive', { nearest: 2 });
+    const order = [...all.keys()].sort((a, b) => all[a]! - all[b]!);
+    for (const i of order.slice(0, 2)) expect(two[i]).toBeCloseTo(all[i]!, 6);
+    const inside = router.costsFrom(DELIGHTS, targets, 'drive', { within: all[order[0]!]! + 1 });
+    expect(inside.filter((c) => c < Infinity).length).toBe(1);
+  });
+
   it('routes in a few milliseconds', () => {
     const t = performance.now();
     for (let i = 0; i < 20; i++) router.route(DELIGHTS, AXIOM_JUMP);

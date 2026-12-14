@@ -47,11 +47,19 @@ every device out, Claude Code can change `SESSION_KEY`.
 
 ## 5. Connect it to Claude (phase 5)
 
-1. In Claude, go to **Settings › Connectors**, choose **Add custom connector** and paste the map's `/mcp` address.
-   If you don't see that option, check which plans include custom connectors. Claude Code can still use the map's
-   tools either way.
-2. Sign in on the approval page that opens.
-3. Test it in a chat: "Using the Leonida map, what's the nearest unfound hoop to the Starlet Motel?"
+Free on any Claude plan that has custom connectors. Nothing to install.
 
-After that, you can ask for things from your phone and get a link that opens the map right there. If the map is
-open, it moves there live.
+1. In Claude (the app or claude.ai), open **Settings › Connectors** and choose **Add custom connector**.
+2. Name it `Leonida Map` and paste this address: `https://leonida-map.vicemap.workers.dev/mcp`. Leave the advanced
+   settings empty, then choose **Add**.
+3. Choose **Connect**. A dark "Connect to Leonida Map?" page opens. Check it says the app is Claude and that access
+   goes to `claude.ai`, type your map passphrase (the same one as the site) and choose **Allow**.
+4. In a new chat, turn the connector on in the tools menu and ask: "Using the Leonida map, find the nearest unfound
+   basketball hoop to the Starlet Motel and route me there." You should get the route and a link that opens the map.
+
+The connection stays signed in; Claude refreshes it by itself. To disconnect, remove the connector in Settings.
+Five wrong passphrases lock both sign-in pages for 15 minutes.
+
+Claude Code can use it too: `claude mcp add --transport http leonida-map https://leonida-map.vicemap.workers.dev/mcp`,
+then `/mcp` in Claude Code to sign in.
+

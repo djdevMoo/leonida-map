@@ -125,20 +125,29 @@ export async function postOps(request: Request, env: Env, now = Date.now()): Pro
   const ops = parseOps(body);
   if (typeof ops === 'string') return json({ error: ops }, 400);
 
+  const result = await applyOps(env, ops, now);
+  return 'error' in result ? json({ error: result.error }, result.status) : json(result);
+}
+
+/** Writes checked ops in one batch and bumps the revision, so open maps pick the change up on their next sync. */
+export async function applyOps(
+  env: Env,
+  ops: Op[],
+  now = Date.now(),
+): Promise<{ rev: number } | { error: string; status: number }> {
   if (ops.some((o) => o.t === 'pin' || o.t === 'route')) {
     const counts = await env.DB.prepare(
       'SELECT (SELECT count(*) FROM custom_pins) AS pins, (SELECT count(*) FROM saved_routes) AS routes',
     ).first<{ pins: number; routes: number }>();
     if ((counts?.pins ?? 0) >= LIMITS.pins && ops.some((o) => o.t === 'pin'))
-      return json({ error: `Up to ${LIMITS.pins} pins.` }, 409);
+      return { error: `Up to ${LIMITS.pins} pins.`, status: 409 };
     if ((counts?.routes ?? 0) >= LIMITS.routes && ops.some((o) => o.t === 'route'))
-      return json({ error: `Up to ${LIMITS.routes} saved routes.` }, 409);
+      return { error: `Up to ${LIMITS.routes} saved routes.`, status: 409 };
   }
 
   const results = await env.DB.batch([
     ...statements(env, ops, now),
     env.DB.prepare("UPDATE settings SET value = CAST(value AS INTEGER) + 1 WHERE key = 'rev' RETURNING value"),
   ]);
-  const r = Number((results.at(-1)?.results?.[0] as { value: string } | undefined)?.value ?? 0);
-  return json({ rev: r });
+  return { rev: Number((results.at(-1)?.results?.[0] as { value: string } | undefined)?.value ?? 0) };
 }

@@ -5,7 +5,7 @@
  *
  * Upstream rebuilds and replaces these release assets in place, so the lock records size and SHA-256.
  * The files are too big for the repo and for one Worker static asset (25 MiB each), so `pnpm build` splits them
- * into parts (shared/tiles.ts, pipeline/split-tiles.ts).
+ * into parts (shared/tiles.ts, pipeline/finish-dist.ts).
  */
 import { createHash } from 'node:crypto';
 import {

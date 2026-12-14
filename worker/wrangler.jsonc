@@ -3,6 +3,13 @@
   "name": "leonida-map",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // The OAuth provider fetches apps' Client ID Metadata Documents; this keeps those fetches off private addresses.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // Map data for the MCP tools, bundled into the Worker (built by `pnpm index` and `pnpm graph`).
+  "rules": [
+    { "type": "Data", "globs": ["**/*.bin"], "fallthrough": false },
+    { "type": "Text", "globs": ["**/*.txt"], "fallthrough": false },
+  ],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -20,6 +27,9 @@
       "migrations_dir": "migrations",
     },
   ],
+  // OAuth records for the connector (oauth.ts). Free plan: 100,000 reads and 1,000 writes a day, far more than one
+  // person's Claude uses.
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f1efda73ebdf4ecdb6fb0b2ed6659414" }],
   "observability": { "enabled": true },
   "send_metrics": false,
 }

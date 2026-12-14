@@ -15,6 +15,16 @@ declare module 'node:sqlite' {
 declare module 'node:fs' {
   export function readdirSync(path: URL): string[];
   export function readFileSync(path: URL, encoding: 'utf8'): string;
+  export function readFileSync(path: URL): Uint8Array;
+}
+
+declare module 'node:crypto' {
+  interface Hash {
+    update(data: string): Hash;
+    digest(encoding: 'base64url'): string;
+  }
+  export function createHash(algorithm: 'sha256'): Hash;
+  export function randomBytes(n: number): { toString(encoding: 'base64url'): string };
 }
 
 interface ImportMeta {

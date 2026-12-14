@@ -94,9 +94,10 @@ async function saveLock(env: Env, s: { fails: number; since: number }) {
     .run();
 }
 
-export type LoginResult = { ok: true; cookie: string } | { ok: false; status: number; error: string };
+export type CheckResult = { ok: true } | { ok: false; status: number; error: string };
 
-export async function login(env: Env, passphrase: unknown, url: URL, now = Date.now()): Promise<LoginResult> {
+/** Checks the passphrase, with the lockout: 5 wrong tries lock it for 15 minutes. Used by both sign-in pages. */
+export async function checkPassphrase(env: Env, passphrase: unknown, now = Date.now()): Promise<CheckResult> {
   if (!authConfigured(env)) return { ok: false, status: 503, error: 'Sign-in is not set up on this server.' };
   const lock = await lockState(env);
   const fresh = now - lock.since > LOCK_MS;
@@ -106,26 +107,35 @@ export async function login(env: Env, passphrase: unknown, url: URL, now = Date.
   }
   if (typeof passphrase === 'string' && passphrase.length <= 200 && (await same(passphrase, env.LOGIN_PASSPHRASE!))) {
     if (lock.fails) await saveLock(env, { fails: 0, since: 0 });
-    return { ok: true, cookie: sessionCookie(await makeSession(env, now), url) };
+    return { ok: true };
   }
   await saveLock(env, fresh ? { fails: 1, since: now } : { fails: lock.fails + 1, since: lock.since });
   return { ok: false, status: 401, error: 'That passphrase is not right.' };
 }
 
-export function loginPage(error = ''): Response {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Leonida Map · Sign in</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+export type LoginResult = { ok: true; cookie: string } | { ok: false; status: number; error: string };
+
+export async function login(env: Env, passphrase: unknown, url: URL, now = Date.now()): Promise<LoginResult> {
+  const checked = await checkPassphrase(env, passphrase, now);
+  if (!checked.ok) return checked;
+  return { ok: true, cookie: sessionCookie(await makeSession(env, now), url) };
+}
+
+/** The look shared by the sign-in and connect pages. */
+export const PAGE_STYLE = `:root{color-scheme:dark;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0e14;color:#eef0f5}
 form{width:min(340px,88vw);padding:28px;border-radius:18px;background:rgba(16,20,30,.95);border:1px solid rgba(255,255,255,.09);box-shadow:0 12px 40px rgba(0,0,0,.45)}
 h1{margin:0 0 6px;font-size:21px}p{margin:0 0 18px;color:#9aa3b8;font-size:14px}
 input,button{width:100%;box-sizing:border-box;min-height:46px;border-radius:12px;font:inherit}
 input{padding:0 14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:inherit}
 button{margin-top:12px;border:0;background:#ff6fae;color:#160812;font-weight:700;cursor:pointer}
-.err{color:#ff8a8a;margin:12px 0 0;font-size:14px;min-height:1em}
-</style></head><body>
+.err{color:#ff8a8a;margin:12px 0 0;font-size:14px;min-height:1em}`;
+
+export function loginPage(error = ''): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Leonida Map · Sign in</title>
+<style>${PAGE_STYLE}</style></head><body>
 <form method="post" action="/api/login">
 <h1>Leonida Map</h1><p>Private map. Enter your passphrase.</p>
 <input type="password" name="passphrase" autocomplete="current-password" aria-label="Passphrase" autofocus required>

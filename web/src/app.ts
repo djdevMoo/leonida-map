@@ -59,6 +59,8 @@ class App {
   /** Store versions this view last drew (see store.versions). */
   private seen = { ...store.versions };
   private stops: Stop[] = [];
+  /** A `?route=` id not in the local copy yet: opened when the sync brings it. */
+  private awaitingRoute: string | null = null;
   private mode: Mode = 'drive';
   private plan: Plan | null = null;
   private planning = false;
@@ -86,6 +88,8 @@ class App {
     this.mode = parseMode(params.get('mode'));
     const savedId = params.get('route');
     const saved = savedId ? store.routes().find((r) => r.id === savedId) : undefined;
+    // A route saved elsewhere (another device, or Claude) may only arrive with the first sync.
+    if (savedId && !saved) this.awaitingRoute = savedId;
     if (saved) {
       this.stops = saved.stops;
       this.mode = saved.mode;
@@ -303,6 +307,16 @@ class App {
     // Notes don't show in the panel, so typing one doesn't redraw it.
     const panelChanged = v.found !== this.seen.found || v.pins !== this.seen.pins || routesChanged;
     this.seen = { ...v };
+    if (routesChanged && this.awaitingRoute) {
+      const saved = store.routes().find((r) => r.id === this.awaitingRoute);
+      if (saved) {
+        this.awaitingRoute = null;
+        this.stops = saved.stops;
+        this.mode = saved.mode;
+        this.panelView = 'route';
+        void this.replan({ fit: true });
+      }
+    }
     if (this.q || (this.selected !== null && isMobile())) return;
     if (this.panelView === 'home' && panelChanged) this.renderHome();
     else if (this.panelView === 'route' && routesChanged) this.renderRoute();

@@ -5,6 +5,7 @@
  *   web/src/generated/pins.bin.gz       compact pins for first paint (see shared/pins.ts), pre-gzipped because
  *                                       Cloudflare doesn't compress application/octet-stream
  *   web/src/generated/search.json       lazy search index: names, description terms, named places
+ *   data/worker/pins.bin, search.txt     raw copies of the two above for the Worker's MCP tools
  *   web/src/generated/details/<c>.json  popup details by 32-unit grid cell, fetched when a popup opens
  *   web/src/generated/categories.json   kinds, groups and colours; districts.json outlines (lazy)
  *   web/public/icons/                   pin icons and their licence, copied from data/upstream/icons/
@@ -110,8 +111,12 @@ for (const e of sorted) {
 rmSync(join(OUT, 'details'), { recursive: true, force: true });
 mkdirSync(join(OUT, 'details'), { recursive: true });
 writeFileSync(join(OUT, 'pins.bin.gz'), gzipSync(pins, { level: 9 }));
+// The Worker's MCP tools bundle raw copies (data/worker/, git-ignored); the app gets the gzipped pins.
+mkdirSync(at('data/worker'), { recursive: true });
+writeFileSync(at('data/worker/pins.bin'), pins);
 const searchJson = JSON.stringify(search);
 writeFileSync(join(OUT, 'search.json'), searchJson);
+writeFileSync(at('data/worker/search.txt'), searchJson);
 writeFileSync(join(OUT, 'categories.json'), JSON.stringify(categories));
 writeFileSync(join(OUT, 'districts.json'), JSON.stringify(readUpstream('districts.json')));
 rmSync(ICONS_OUT, { recursive: true, force: true });

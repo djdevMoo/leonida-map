@@ -11,7 +11,7 @@ function env(secrets = true): Env {
     ASSETS: { fetch: async () => new Response('asset') } as unknown as Fetcher,
     DB: fakeD1(),
     ...(secrets ? SECRETS : {}),
-  };
+  } as Env; // no OAuth bindings: these tests call the site's handler directly
 }
 
 const HOST = 'https://map.example.workers.dev';

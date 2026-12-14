@@ -77,7 +77,7 @@ Date, decision, why. Keep it short.
   HttpOnly session cookie for 180 days (HMAC with secret `SESSION_KEY`; changing it signs every device out). Five
   wrong tries lock sign-in for 15 minutes. Without the secrets the Worker serves only localhost and refuses
   everything else. `/mcp` will get its own OAuth in phase 5.
-- **2026-12-14: Base map tiles are static files in 64 KiB parts** (`pipeline/split-tiles.ts`, `shared/tiles.ts`).
+- **2026-12-14: Base map tiles are static files in 64 KiB parts** (`pipeline/finish-dist.ts`, `shared/tiles.ts`).
   Workers static assets ignore HTTP Range requests (tried locally; Workers SDK issue #8967), and one file can't
   pass 25 MiB. The app fetches whole parts and reads the archive across them; 1,993 files, well under the free
   plan's 20,000. Tiles skip the Worker (`run_worker_first` excludes `/tiles/*`): they're upstream's public CC BY
@@ -90,4 +90,19 @@ Date, decision, why. Keep it short.
   name shared by several places is listed, not guessed.
 - **2026-12-14: Worker tests run the real SQL** on Node's built-in SQLite (`worker/test/d1.ts`), so no extra
   test dependency.
+- **2026-12-14: MCP connector is stateless, on the MCP SDK v2** (`@modelcontextprotocol/server`,
+  `createMcpHandler`): a new server per request, so the free plan needs no Durable Object for it. Older clients get
+  the SDK's stateless fallback.
+- **2026-12-14: Connector sign-in is OAuth with the site passphrase** (`@cloudflare/workers-oauth-provider`). Its
+  records live in a free KV namespace (`OAUTH_KV`); the /authorize page shows which app asks and where access goes,
+  and needs the passphrase (same lockout as the site). Claude registers itself (dynamic registration or a Client ID
+  Metadata Document). Access tokens last an hour, refresh tokens 90 days.
+- **2026-12-14: The Worker bundles raw pins, search index and road graph** (`data/worker/`, `data/graph.bin`, about
+  1 MB raw) and decodes each once per isolate; descriptions come from the static detail chunks
+  (`web/dist/data/details/`) through the assets binding. The 3 MB `data/index.json` is too big to load per isolate.
+- **2026-12-14: "Nearest" means nearest along the roads.** One road search from the start measures many targets
+  (`Router.costsFrom`), widening from the nearest by straight line until nothing further could beat them. Visiting
+  orders now cost one search per stop instead of one per pair (for the map too).
+- **2026-12-14: Trips of up to 25 stops are ordered over the roads in the Worker; bigger ones by straight lines**, to
+  stay near the free plan's CPU limit. The link opens the saved route, and the map's "Best order" refines it.
 - **Open: metres per game unit.** Assumed 1 m (so 1 map unit = 32 m). Confirm in game before trusting distances.

@@ -1,6 +1,6 @@
 /**
  * The JSON API between the web app and the Worker (/api/*), shared so both sides agree on shapes and limits.
- * One user: there are no accounts, Cloudflare Access decides who gets in.
+ * One user: there are no accounts; the passphrase sign-in (worker/src/auth.ts) decides who gets in.
  */
 
 export type RouteMode = 'drive' | 'drive-no-minor' | 'foot';
