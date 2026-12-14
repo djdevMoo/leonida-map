@@ -63,3 +63,15 @@ Five wrong passphrases lock both sign-in pages for 15 minutes.
 Claude Code can use it too: `claude mcp add --transport http leonida-map https://leonida-map.vicemap.workers.dev/mcp`,
 then `/mcp` in Claude Code to sign in.
 
+
+### The map inside the chat
+
+When Claude searches, finds the nearest thing, gives directions, plans a trip or shows something, a small map
+appears right in the chat (in the Claude app on PC, phone and the web). Tap a place on it to:
+
+- **Mark found**: saved straight away, the same as on the full map.
+- **Directions**: asks Claude for a route there.
+- **Open ↗**: opens the full map at that spot.
+
+Use **⤢** for full screen and **Open map ↗** for the same view on the full site. If the map doesn't appear, the
+app you're in doesn't show connector maps yet; the links in Claude's answer still work.

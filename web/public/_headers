@@ -3,5 +3,7 @@
   Cache-Control: public, max-age=31536000, immutable
 /tiles/*
   Cache-Control: public, max-age=31536000, immutable
+  # Public CC BY tiles; the map card inside Claude reads them from another origin.
+  Access-Control-Allow-Origin: *
 /icons/*
   Cache-Control: public, max-age=604800

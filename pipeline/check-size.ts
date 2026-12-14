@@ -33,6 +33,8 @@ const budgets: Budget[] = [
   { name: 'Pin data on first load', limit: 120 * KB, files: optional(at('web/src/generated/pins.bin.gz')) },
   { name: 'Search index', limit: 150 * KB, files: optional(at('web/src/generated/search.json')) },
   { name: 'Road graph', limit: 400 * KB, files: optional(at('data/graph.bin')) },
+  // The map card Claude shows in chats: one self-contained page, loaded with every card.
+  { name: 'Claude map card', limit: 40 * KB, files: optional(at('data/worker/card.html')) },
 ];
 
 if (!existsSync(at('web/dist'))) {

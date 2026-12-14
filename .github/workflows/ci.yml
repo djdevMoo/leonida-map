@@ -25,7 +25,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - name: Build generated data (the web app imports it)
-        run: pnpm index && pnpm graph
+        run: pnpm index && pnpm graph && pnpm card
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

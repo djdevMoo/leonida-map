@@ -11,7 +11,8 @@ const workerData: Plugin = {
       const b64 = readFileSync(id).toString('base64');
       return `export default Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0)).buffer;`;
     }
-    if (id.endsWith('.txt')) return `export default ${JSON.stringify(readFileSync(id, 'utf8'))};`;
+    if (id.endsWith('.txt') || id.endsWith('/data/worker/card.html'))
+      return `export default ${JSON.stringify(readFileSync(id, 'utf8'))};`;
   },
 };
 

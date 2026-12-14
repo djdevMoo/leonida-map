@@ -8,7 +8,7 @@
   // Map data for the MCP tools, bundled into the Worker (built by `pnpm index` and `pnpm graph`).
   "rules": [
     { "type": "Data", "globs": ["**/*.bin"], "fallthrough": false },
-    { "type": "Text", "globs": ["**/*.txt"], "fallthrough": false },
+    { "type": "Text", "globs": ["**/*.txt", "**/card.html"], "fallthrough": false },
   ],
   "assets": {
     "directory": "../web/dist",

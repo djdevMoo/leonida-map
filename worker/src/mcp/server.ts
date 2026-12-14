@@ -4,7 +4,9 @@
  */
 import { McpServer, createMcpHandler, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { CARD_META, CARD_MIME, CARD_URI } from '../../../shared/card.ts';
 import type { Env } from '../index.ts';
+import { cardResource } from './card.ts';
 import {
   ROAD_ORDER_MAX,
   addNoteTool,
@@ -20,13 +22,16 @@ import {
   setFoundTool,
   showOnMapTool,
   type Ctx,
+  type Out,
 } from './tools.ts';
 
 const INSTRUCTIONS = `The user's private map of Leonida (GTA VI): every known collectible, activity and place, their "found" progress, \
 his notes and pins, and road routing. Locations have permanent ids such as "flamingo-012"; find them with search or \
 nearby, then pass ids to the other tools. Positions are map units from 0 to 1024 (x east, y south). Entries marked \
 "community" are unconfirmed reports: say so when you mention them. Every result has a link that opens the map at that \
-spot; give the user the link. Distances assume 32 m per map unit and times are estimates. Data: Open GTA 6 Map \
+spot; give the user the link. search, nearby, route, plan_route and show_on_map also show an interactive map card in \
+the chat (where the app supports it) on which the user can tap places, mark them found and ask for directions; don't \
+repeat every detail the card shows. Distances assume 32 m per map unit and times are estimates. Data: Open GTA 6 Map \
 (fbritoferreira), CC BY 4.0.`;
 
 const mode = z
@@ -49,12 +54,24 @@ const place = (what: string) =>
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
-function text(s: string): CallToolResult {
-  return { content: [{ type: 'text', text: s }] };
+/** A tool's answer: the text for Claude, and the map card's data in _meta (shown, not read). */
+function text(s: string | Out): CallToolResult {
+  if (typeof s === 'string') return { content: [{ type: 'text', text: s }] };
+  return { content: [{ type: 'text', text: s.text }], ...(s.card ? { _meta: { [CARD_META]: s.card } } : {}) };
 }
 
+/** Tools whose answers come with the map card. Older hosts read the flat key. */
+const CARD = { ui: { resourceUri: CARD_URI }, 'ui/resourceUri': CARD_URI };
+
 export function buildServer(ctx: Ctx): McpServer {
-  const server = new McpServer({ name: 'leonida-map', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'leonida-map', version: '1.1.0' }, { instructions: INSTRUCTIONS });
+
+  server.registerResource(
+    'Leonida map card',
+    CARD_URI,
+    { mimeType: CARD_MIME, description: 'An interactive map of the places and routes in a tool answer.' },
+    async () => cardResource(ctx.origin),
+  );
 
   server.registerTool(
     'search',
@@ -71,6 +88,7 @@ export function buildServer(ctx: Ctx): McpServer {
         unfound_only: z.boolean().optional().describe('Leave out what the user has already found.'),
         limit: z.number().int().min(1).max(50).optional().describe('How many to list (default 10).'),
       }),
+      _meta: CARD,
       annotations: { title: 'Search the map', ...READ },
     },
     async (a) => text(await searchTool(ctx, a)),
@@ -103,6 +121,7 @@ export function buildServer(ctx: Ctx): McpServer {
         unfound_only: z.boolean().optional().describe('Leave out what the user has already found.'),
         limit: z.number().int().min(1).max(20).optional().describe('How many to list (default 5).'),
       }),
+      _meta: CARD,
       annotations: { title: 'Nearest by road', ...READ },
     },
     async (a) => text(await nearbyTool(ctx, a)),
@@ -116,6 +135,7 @@ export function buildServer(ctx: Ctx): McpServer {
         'Road directions from one place to another: distance, estimated time, turn-by-turn steps told by landmarks ' +
         '(the game data has no street names) and a link that draws the route on the map.',
       inputSchema: z.object({ from: place('Start'), to: place('Destination'), mode }),
+      _meta: CARD,
       annotations: { title: 'Directions', ...READ },
     },
     async (a) => text(await routeTool(ctx, a)),
@@ -144,6 +164,7 @@ export function buildServer(ctx: Ctx): McpServer {
         mode,
         name: z.string().max(80).optional().describe('A name for the saved route.'),
       }),
+      _meta: CARD,
       annotations: { title: 'Plan a trip', ...WRITE, idempotentHint: false },
     },
     async (a) => text(await planRouteTool(ctx, a)),
@@ -214,10 +235,10 @@ export function buildServer(ctx: Ctx): McpServer {
   server.registerTool(
     'show_on_map',
     {
-      title: 'Link to the map',
+      title: 'Show on the map',
       description:
-        'A link that opens the map on some locations, a saved route or a spot. (Pushing straight to an open map ' +
-        'comes later; for now give the user the link.)',
+        'Show some locations, a saved route or a spot on an interactive map card right in the chat, with a link ' +
+        'that opens the full map there. Use it when the user asks to see something.',
       inputSchema: z.object({
         ids: z.array(z.string().min(1).max(100)).max(400).optional().describe('Location ids to show.'),
         route_id: z.string().max(40).optional().describe('A saved route id from plan_route.'),
@@ -229,7 +250,8 @@ export function buildServer(ctx: Ctx): McpServer {
           })
           .optional(),
       }),
-      annotations: { title: 'Link to the map', ...READ },
+      _meta: CARD,
+      annotations: { title: 'Show on the map', ...READ },
     },
     async (a) => text(await showOnMapTool(ctx, a)),
   );

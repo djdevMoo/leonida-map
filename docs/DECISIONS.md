@@ -106,3 +106,17 @@ Date, decision, why. Keep it short.
 - **2026-12-14: Trips of up to 25 stops are ordered over the roads in the Worker; bigger ones by straight lines**, to
   stay near the free plan's CPU limit. The link opens the saved route, and the map's "Best order" refines it.
 - **Open: metres per game unit.** Assumed 1 m (so 1 map unit = 32 m). Confirm in game before trusting distances.
+
+## 2026-12-14: The map shows inside Claude as an MCP Apps card, instead of live mode
+
+Tools that show places (search, nearby, route, plan_route, show_on_map) attach a map card that Claude draws in the
+chat, where the owner can tap a place, mark it found, ask for directions or open the full map. This replaces Phase 6's
+live mode (a Durable Object pushing to an open map tab): staying inside Claude was what the owner wanted.
+
+- The card is our own small page (12.7 KB gz) with a hand-written postMessage bridge. The official
+  `@modelcontextprotocol/ext-apps` helper is ~130 KB gz alone.
+- It draws on a plain canvas, not MapLibre: the host's sandbox may refuse MapLibre's web workers, and the card
+  needs only tiles, pins and lines.
+- It reads the public base map parts from this site, so `/tiles/*` now sends `Access-Control-Allow-Origin: *`.
+  Tiles were already public (served before sign-in). Progress, notes and everything else still need sign-in; the
+  card changes them only through the connector's own tools, which need the OAuth token.

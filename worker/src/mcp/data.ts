@@ -16,6 +16,7 @@ export interface Kind {
   key: string;
   name: string;
   group: string;
+  colour: string;
 }
 
 export interface Detail {

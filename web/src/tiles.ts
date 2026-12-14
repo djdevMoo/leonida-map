@@ -9,15 +9,18 @@ import { archiveBase, partPath, partsFor } from '../../shared/tiles.ts';
 
 const CACHE_PARTS = 256; // 16 MiB
 
-class SplitSource implements Source {
+export class SplitSource implements Source {
   private readonly base: string;
   private readonly total: number;
+  /** Site origin for absolute URLs (the Claude card runs on another origin); empty for the site itself. */
+  private readonly origin: string;
   /** Insertion-ordered, so the first key is the least recently used. */
   private readonly cache = new Map<number, Promise<Uint8Array>>();
 
-  constructor(base: string, total: number) {
+  constructor(base: string, total: number, origin = '') {
     this.base = base;
     this.total = total;
+    this.origin = origin;
   }
 
   getKey(): string {
@@ -32,7 +35,7 @@ class SplitSource implements Source {
       return hit;
     }
     // Not tied to one tile's AbortSignal: other tiles may be waiting on the same part.
-    const p = fetch(partPath(this.base, n)).then(async (res) => {
+    const p = fetch(this.origin + partPath(this.base, n)).then(async (res) => {
       if (res.status === 401) throw new Error('Signed out: reload to sign in again');
       if (!res.ok) throw new Error(`Base map part ${n}: HTTP ${res.status}`);
       return new Uint8Array(await res.arrayBuffer());

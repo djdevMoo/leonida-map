@@ -4,9 +4,10 @@
  * it's confirmed (community entries are not) and a link that opens the map there.
  */
 import { LIMITS, newId, parseOps, type Op, type RouteMode, type RouteStop } from '../../../shared/api.ts';
+import { thin, type CardData, type CardPlace, type CardRoute } from '../../../shared/card.ts';
 import { mapUnitsToMetres } from '../../../shared/coords.ts';
 import { NO_AREA, PinFlag } from '../../../shared/pins.ts';
-import { WALK_KMH, bestOrder, fmtDuration, fmtMetres, type Point } from '../../../shared/route.ts';
+import { WALK_KMH, bestOrder, fmtDuration, fmtMetres, type Leg, type Point } from '../../../shared/route.ts';
 import { search as searchPins } from '../../../shared/search.ts';
 import { normalise } from '../../../shared/text.ts';
 import { applyOps } from '../api.ts';
@@ -19,9 +20,17 @@ export interface Ctx {
   origin: string;
 }
 
+/** A tool's answer: text for Claude, and for tools that show places, what the in-chat map card draws. */
+export interface Out {
+  text: string;
+  card?: CardData;
+}
+
 /** Stops whose visiting order is worked out over the roads; more than this are ordered by straight lines. */
 export const ROAD_ORDER_MAX = 25;
 const MAX_LIST = 50;
+/** Places a map card shows at most. */
+const CARD_MAX = 400;
 
 // --- Small helpers
 
@@ -56,6 +65,49 @@ function line(ctx: Ctx, i: number, found: Set<string>, extra = ''): string {
     found.has(id) ? 'FOUND' : 'not found yet',
   ];
   return `- ${name(i)}${extra ? ` (${extra})` : ''}: ${bits.join(' · ')}\n  id ${id} · ${link(ctx, { id })}`;
+}
+
+// --- Card pieces
+
+function cardPlace(i: number, found: Set<string>, n?: number): CardPlace {
+  const id = mapData().pins.ids[i]!;
+  const p: CardPlace = {
+    id,
+    name: name(i),
+    sub: `${typeOf(i)} · ${areaOf(i) ?? 'no area'}`,
+    x: r1(mapData().x[i]!),
+    y: r1(mapData().y[i]!),
+    colour: kindByKey.get(kindOf(i))?.colour ?? '#ffffff',
+    community: isCommunity(i),
+    found: found.has(id),
+  };
+  if (n !== undefined) p.n = n;
+  return p;
+}
+
+function placeCard(p: Place, found: Set<string>, n?: number): CardPlace {
+  if (p.i !== undefined) return cardPlace(p.i, found, n);
+  const out: CardPlace = {
+    id: `p:${r1(p.x)}:${r1(p.y)}`,
+    name: p.name,
+    sub: p.how,
+    x: r1(p.x),
+    y: r1(p.y),
+    colour: '#ffffff',
+    community: false,
+    found: false,
+    point: true,
+  };
+  if (n !== undefined) out.n = n;
+  return out;
+}
+
+/** A leg's road line and its walks (or the straight line, when no road connects). */
+function legShape(leg: Leg): Pick<CardRoute, 'lines' | 'hops'> {
+  return {
+    lines: leg.line.length > 1 ? [thin(leg.line)] : [],
+    hops: [leg.walkStart, leg.walkEnd].filter((w): w is [number, number][] => Boolean(w)).map((w) => thin(w)),
+  };
 }
 
 /** Kind keys from what Claude passed: keys ("flamingo"), display names ("Cocaine flamingos") or near enough. */
@@ -150,7 +202,7 @@ const stopParam = (p: Place) =>
 export async function searchTool(
   ctx: Ctx,
   a: { query?: string; kinds?: string[]; area?: string; unfound_only?: boolean; limit?: number },
-): Promise<string> {
+): Promise<string | Out> {
   const d = mapData();
   const limit = Math.min(a.limit ?? 10, MAX_LIST);
   const { keys, unknown } = resolveKinds(a.kinds);
@@ -167,7 +219,7 @@ export async function searchTool(
     hits = [...d.pins.ids.keys()].sort((x, y) => name(x).localeCompare(name(y)));
   }
   hits = hits.filter((i) => matches(i, keys, area.area, Boolean(a.unfound_only), found));
-  const head = `${hits.length} match${hits.length === 1 ? '' : 'es'}${hits.length > limit ? `, showing ${limit}` : ''}.`;
+  const head = `${hits.length} match${hits.length === 1 ? '' : 'es'}${hits.length > limit ? `, showing ${limit}` : ''}.${hits.length > limit && hits.length <= CARD_MAX ? ` The map card shows all ${hits.length}.` : ''}`;
   const list = hits.slice(0, limit).map((i) => line(ctx, i, found));
   const all =
     hits.length > 1 && hits.length <= 400
@@ -178,7 +230,18 @@ export async function searchTool(
             .join(','),
         })}`
       : '';
-  return [notes, head, ...list, all].filter(Boolean).join('\n');
+  const text = [notes, head, ...list, all].filter(Boolean).join('\n');
+  if (!hits.length) return text;
+  const shown = hits.slice(0, CARD_MAX);
+  const what = [a.query?.trim(), a.kinds?.join(', '), a.area].filter(Boolean).join(' · ');
+  return {
+    text,
+    card: {
+      title: `${hits.length} result${hits.length === 1 ? '' : 's'}${what ? `: ${what}` : ''}`,
+      places: shown.map((i) => cardPlace(i, found)),
+      link: link(ctx, { ids: shown.map((i) => d.pins.ids[i]!).join(',') }),
+    },
+  };
 }
 
 export async function getLocationTool(ctx: Ctx, a: { id: string }): Promise<string> {
@@ -213,7 +276,7 @@ export async function getLocationTool(ctx: Ctx, a: { id: string }): Promise<stri
 export async function nearbyTool(
   ctx: Ctx,
   a: { from: string; kinds?: string[]; radius_m?: number; unfound_only?: boolean; limit?: number },
-): Promise<string> {
+): Promise<string | Out> {
   const from = await resolvePlace(ctx, a.from);
   if (typeof from === 'string') return from;
   const d = mapData();
@@ -268,7 +331,17 @@ export async function nearbyTool(
     ),
   ];
   if (!best.length) out.push('Nothing within that distance.');
-  return out.filter(Boolean).join('\n');
+  const text = out.filter(Boolean).join('\n');
+  if (!best.length) return text;
+  const start = placeCard(from, found);
+  return {
+    text,
+    card: {
+      title: `Nearest to ${from.name}`,
+      places: [{ ...start, colour: '#ffffff' }, ...best.map((c, k) => cardPlace(c.i, found, k + 1))],
+      link: link(ctx, { ids: best.map((c) => d.pins.ids[c.i]!).join(',') }),
+    },
+  };
 }
 
 const MODE_WORDS: Record<RouteMode, string> = {
@@ -277,7 +350,7 @@ const MODE_WORDS: Record<RouteMode, string> = {
   foot: 'on foot',
 };
 
-export async function routeTool(ctx: Ctx, a: { from: string; to: string; mode?: RouteMode }): Promise<string> {
+export async function routeTool(ctx: Ctx, a: { from: string; to: string; mode?: RouteMode }): Promise<string | Out> {
   const mode = a.mode ?? 'drive';
   const from = await resolvePlace(ctx, a.from);
   if (typeof from === 'string') return from;
@@ -294,9 +367,25 @@ export async function routeTool(ctx: Ctx, a: { from: string; to: string; mode?: 
     ...leg.steps.slice(0, 30).map((s, k) => `${k + 1}. ${s.text}`),
   ];
   if (leg.steps.length > 30) out.push(`(${leg.steps.length - 30} more steps on the map)`);
-  out.push(`Map: ${link(ctx, { stops: `${stopParam(from)},${stopParam(to)}`, mode })}`);
+  const mapLink = link(ctx, { stops: `${stopParam(from)},${stopParam(to)}`, mode });
+  out.push(`Map: ${mapLink}`);
   out.push('Distances use an assumed scale of 32 m per map unit; times are estimates.');
-  return out.join('\n');
+  const found = await foundSet(ctx.env);
+  return {
+    text: out.join('\n'),
+    card: {
+      title: `${from.name} → ${to.name}`,
+      places: [placeCard(from, found, 1), placeCard(to, found, 2)],
+      route: {
+        mode,
+        ...legShape(leg),
+        summary: leg.unreachable
+          ? `No road: ${fmtMetres(leg.metres)} in a straight line`
+          : `${fmtMetres(leg.metres)} · about ${fmtDuration(leg.seconds)} ${MODE_WORDS[mode]}`,
+      },
+      link: mapLink,
+    },
+  };
 }
 
 export async function planRouteTool(
@@ -311,9 +400,10 @@ export async function planRouteTool(
     mode?: RouteMode;
     name?: string;
   },
-): Promise<string> {
+): Promise<string | Out> {
   const mode = a.mode ?? 'drive';
   const d = mapData();
+  const found = await foundSet(ctx.env);
   const places: Place[] = [];
   const problems: string[] = [];
   if (a.stops?.length) {
@@ -328,7 +418,6 @@ export async function planRouteTool(
     const area = resolveArea(a.area);
     const note = filterNotes(unknown, area.unknown);
     if (note) return note;
-    const found = await foundSet(ctx.env);
     for (let i = 0; i < d.pins.meta.count; i++)
       if (matches(i, keys, area.area, a.unfound_only ?? true, found))
         places.push({ i, ...xy(i), name: name(i), how: d.pins.ids[i]! });
@@ -400,8 +489,47 @@ export async function planRouteTool(
       ),
   ];
   if (ordered.length > 60) out.push(`… and ${ordered.length - 60} more.`);
-  out.push(`Map: ${link(ctx, { route: id })}`);
-  return out.join('\n');
+  const mapLink = link(ctx, { route: id });
+  out.push(`Map: ${mapLink}`);
+  return {
+    text: out.join('\n'),
+    card: {
+      title: title,
+      places: ordered.map((p, k) => placeCard(p, found, k + 1)),
+      route: {
+        mode,
+        ...tripShape(ordered, mode, byRoad),
+        summary:
+          seconds !== null
+            ? `${ordered.length} stops · about ${fmtDuration(seconds)} ${MODE_WORDS[mode]}`
+            : `${ordered.length} stops · straight lines here; the full map draws the roads`,
+      },
+      link: mapLink,
+    },
+  };
+}
+
+/** Road lines for a trip of up to ROAD_ORDER_MAX stops (one search a leg); straight hops for bigger ones. */
+function tripShape(stops: Place[], mode: RouteMode, byRoad: boolean): Pick<CardRoute, 'lines' | 'hops'> {
+  const lines: [number, number][][] = [];
+  const hops: [number, number][][] = [];
+  for (let k = 1; k < stops.length; k++) {
+    const a = stops[k - 1]!;
+    const b = stops[k]!;
+    if (!byRoad) {
+      hops.push(
+        thin([
+          [a.x, a.y],
+          [b.x, b.y],
+        ]),
+      );
+      continue;
+    }
+    const shape = legShape(roads().route(a, b, mode));
+    lines.push(...shape.lines);
+    hops.push(...shape.hops);
+  }
+  return { lines, hops };
 }
 
 function defaultName(a: { kinds?: string[]; area?: string }, n: number): string {
@@ -518,25 +646,55 @@ export async function addPinTool(ctx: Ctx, a: { x: number; y: number; label: str
 export async function showOnMapTool(
   ctx: Ctx,
   a: { ids?: string[]; route_id?: string; view?: { x: number; y: number; zoom?: number } },
-): Promise<string> {
+): Promise<string | Out> {
   const d = mapData();
+  const found = await foundSet(ctx.env);
   if (a.route_id) {
-    const r = await ctx.env.DB.prepare('SELECT name FROM saved_routes WHERE id = ?1')
+    const r = await ctx.env.DB.prepare('SELECT name, stops, mode FROM saved_routes WHERE id = ?1')
       .bind(a.route_id)
-      .first<{ name: string }>();
+      .first<{ name: string; stops: string; mode: RouteMode }>();
     if (!r) return `No saved route "${a.route_id}".`;
-    return `Route "${r.name}": ${link(ctx, { route: a.route_id })}`;
+    const mapLink = link(ctx, { route: a.route_id });
+    const stops = (JSON.parse(r.stops) as RouteStop[]).map((s): Place =>
+      s.id && d.byId.has(s.id)
+        ? { i: d.byId.get(s.id)!, ...xy(d.byId.get(s.id)!), name: name(d.byId.get(s.id)!), how: s.id }
+        : { x: s.x, y: s.y, name: s.name, how: 'map point' },
+    );
+    return {
+      text: `Route "${r.name}" (${stops.length} stops): ${mapLink}`,
+      card: {
+        title: r.name,
+        places: stops.map((p, k) => placeCard(p, found, k + 1)),
+        route: {
+          mode: r.mode,
+          ...tripShape(stops, r.mode, stops.length <= ROAD_ORDER_MAX),
+          summary: `${stops.length} stops · ${MODE_WORDS[r.mode]}`,
+        },
+        link: mapLink,
+      },
+    };
   }
   if (a.ids?.length) {
     const ids = a.ids.filter((id) => d.byId.has(id));
     if (!ids.length) return 'None of those ids exist.';
-    return ids.length === 1
-      ? `${name(d.byId.get(ids[0]!)!)}: ${link(ctx, { id: ids[0]! })}`
-      : `${ids.length} places: ${link(ctx, { ids: ids.join(',') })}`;
+    const mapLink = ids.length === 1 ? link(ctx, { id: ids[0]! }) : link(ctx, { ids: ids.join(',') });
+    const first = name(d.byId.get(ids[0]!)!);
+    return {
+      text: ids.length === 1 ? `${first}: ${mapLink}` : `${ids.length} places: ${mapLink}`,
+      card: {
+        title: ids.length === 1 ? first : `${ids.length} places`,
+        places: ids.slice(0, CARD_MAX).map((id) => cardPlace(d.byId.get(id)!, found)),
+        link: mapLink,
+      },
+    };
   }
   if (a.view) {
     const zoom = Math.max(0, Math.min(6, a.view.zoom ?? 3));
-    return `Map: ${link(ctx, { view: `${zoom}/${r1(a.view.x)}/${r1(a.view.y)}` })}`;
+    const mapLink = link(ctx, { view: `${zoom}/${r1(a.view.x)}/${r1(a.view.y)}` });
+    return {
+      text: `Map: ${mapLink}`,
+      card: { title: 'Leonida', places: [], focus: { x: a.view.x, y: a.view.y, zoom }, link: mapLink },
+    };
   }
   return 'Give ids, a route_id or a view.';
 }

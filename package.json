@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter web build && pnpm --recursive --parallel run dev",
-    "build": "node pipeline/build-index.ts && node pipeline/build-graph.ts && pnpm --filter web run build && node pipeline/finish-dist.ts && pnpm --filter worker run build",
+    "build": "node pipeline/build-index.ts && node pipeline/build-graph.ts && node pipeline/build-card.ts && pnpm --filter web run build && node pipeline/finish-dist.ts && pnpm --filter worker run build",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -22,7 +22,8 @@
     "graph": "node pipeline/build-graph.ts",
     "deploy": "pnpm build && pnpm --filter worker run deploy",
     "e2e": "playwright test",
-    "lighthouse": "node e2e/lighthouse.ts"
+    "lighthouse": "node e2e/lighthouse.ts",
+    "card": "node pipeline/build-card.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
