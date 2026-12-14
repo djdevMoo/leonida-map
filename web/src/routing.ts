@@ -1,18 +1,15 @@
 /**
- * Route planning from the page: talks to the route worker, keeps saved routes (in localStorage until the
- * backend arrives in phase 4) and reads and writes route deep links.
+ * Route planning from the page: talks to the route worker and reads and writes route deep links.
+ * Saved routes live in the store (synced).
  */
+import type { RouteStop, SavedRoute } from '../../shared/api.ts';
 import type { Leg, Mode } from '../../shared/route.ts';
 
 export type { Leg, Mode };
 
-export interface Stop {
-  /** Location id, or null for a point dropped on the map. */
-  id: string | null;
-  x: number;
-  y: number;
-  name: string;
-}
+/** A stop: a location id, or null for a point dropped on the map. */
+export type Stop = RouteStop;
+export type { SavedRoute };
 
 export interface PlanRequest {
   id: number;
@@ -51,42 +48,6 @@ export function plan(stops: Stop[], mode: Mode, optimise?: PlanRequest['optimise
     });
     worker!.postMessage({ id, stops, mode, ...(optimise ? { optimise } : {}) } satisfies PlanRequest);
   });
-}
-
-// --- Saved routes
-
-export interface SavedRoute {
-  id: string;
-  name: string;
-  stops: Stop[];
-  mode: Mode;
-  saved: string;
-}
-
-const KEY = 'leonida.routes';
-
-export function savedRoutes(): SavedRoute[] {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as SavedRoute[];
-  } catch {
-    return [];
-  }
-}
-
-export function saveRoute(name: string, stops: Stop[], mode: Mode): SavedRoute {
-  const r: SavedRoute = {
-    id: Math.random().toString(36).slice(2, 10),
-    name,
-    stops,
-    mode,
-    saved: new Date().toISOString(),
-  };
-  localStorage.setItem(KEY, JSON.stringify([r, ...savedRoutes()]));
-  return r;
-}
-
-export function deleteRoute(id: string) {
-  localStorage.setItem(KEY, JSON.stringify(savedRoutes().filter((r) => r.id !== id)));
 }
 
 // --- Deep links: ?stops=nightclub-002,p:344.7:403.8&mode=foot  and  ?route=<saved id>

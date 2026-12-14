@@ -1,7 +1,8 @@
 /** The route view in the side panel / bottom sheet: stops, mode, best order, distance and time, steps, saving. */
 import { fmtDuration, fmtMetres } from '../../shared/route.ts';
 import { h } from './dom.ts';
-import { MODES, savedRoutes, type Mode, type Plan, type SavedRoute, type Stop } from './routing.ts';
+import { MODES, type Mode, type Plan, type SavedRoute, type Stop } from './routing.ts';
+import { store } from './store.ts';
 
 export interface RoutePanelProps {
   stops: Stop[];
@@ -175,7 +176,7 @@ export function renderRoutePanel(p: RoutePanelProps): HTMLElement {
     p.onSave(name);
   });
 
-  const saved = savedRoutes();
+  const saved = store.routes();
   return h(
     'section',
     { class: 'route' },

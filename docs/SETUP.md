@@ -27,18 +27,23 @@ need to be on for you to use it.
 3. Clone it to the PC, open a terminal in the folder, run `claude`, and say:
    > Read CLAUDE.md and docs/BRIEF.md, then start phase 0.
 
-## 3. Cloudflare (free account)
+## 3. Cloudflare (free account, no card needed)
 
-1. Sign up at cloudflare.com. The free plan covers everything in the brief.
-2. When Claude Code asks, run `pnpm wrangler login` and approve in the browser.
-3. Claude Code creates the D1 database, the Durable Object and the deploy itself.
+1. Sign up at cloudflare.com. Everything here stays on the free Workers plan: no R2, no Zero Trust, no card.
+2. When Claude Code asks, run `pnpm --filter worker exec wrangler login` and approve in the browser.
+3. Claude Code creates the D1 database (free) and deploys.
 
 ## 4. Make the map private (phase 4)
 
-Claude Code will walk you through this in the Cloudflare dashboard (Zero Trust › Access):
+The Worker has its own sign-in page. You choose the passphrase; Claude Code never sees it:
 
-- An Access application on the map's address that allows **only your email** (sign in with a one-time code).
-- A bypass for the `/mcp` path only, because that path has its own sign-in for the Claude connector.
+```
+pnpm --filter worker exec wrangler secret put LOGIN_PASSPHRASE
+```
+
+Type a long passphrase when it asks (four or five random words is good). Claude Code sets the second secret,
+`SESSION_KEY`, to a random value. Signing in once on each device keeps you signed in for about six months. To sign
+every device out, Claude Code can change `SESSION_KEY`.
 
 ## 5. Connect it to Claude (phase 5)
 

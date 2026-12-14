@@ -1,0 +1,7 @@
+# Cloudflare static asset headers. Hashed files never change, so browsers keep them.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/tiles/*
+  Cache-Control: public, max-age=31536000, immutable
+/icons/*
+  Cache-Control: public, max-age=604800

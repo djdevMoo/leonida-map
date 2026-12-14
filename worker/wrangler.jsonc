@@ -7,16 +7,16 @@
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // Static files are served without running the Worker, except for these paths.
-    "run_worker_first": ["/api/*", "/mcp", "/mcp/*"],
+    // Requests run the Worker first so the sign-in covers the site (auth.ts), except the base map parts: those are
+    // upstream's public CC BY tiles, and skipping the Worker keeps them fast and off the free plan's request count.
+    "run_worker_first": ["/*", "!/tiles/*"],
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "leonida-map",
-      // Placeholder until phase 4 creates the real database (`wrangler d1 create leonida-map`).
-      // Local dev (`wrangler dev`) keeps its own copy in .wrangler/ and doesn't need the real id.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Local dev (`wrangler dev`) keeps its own copy in .wrangler/.
+      "database_id": "77d9d3f7-4be6-4b66-b2cc-d1b22ec5330b",
       "migrations_dir": "migrations",
     },
   ],

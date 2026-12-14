@@ -1,6 +1,6 @@
 import { PinFlag } from '../../shared/pins.ts';
 import { categoryByKey, loadDetail, type Data, type Detail } from './data.ts';
-import { debounce, fill as fillEl, h, toast } from './dom.ts';
+import { fill as fillEl, h, toast } from './dom.ts';
 import { store } from './store.ts';
 
 export interface DetailActions {
@@ -45,8 +45,8 @@ export function renderDetail(data: Data, i: number, actions: DetailActions): HTM
 
   const note = h('textarea', { class: 'note', rows: 2, placeholder: 'Your note…', 'aria-label': 'Note' });
   note.value = store.note(id);
-  const save = debounce(() => store.setNote(id, note.value), 400);
-  note.addEventListener('input', save);
+  // Straight to the store on every keystroke: it keeps one pending change per note and batches what it sends.
+  note.addEventListener('input', () => store.setNote(id, note.value));
 
   const card = h(
     'article',

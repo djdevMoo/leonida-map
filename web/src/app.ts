@@ -5,19 +5,10 @@ import { renderDetail } from './detail.ts';
 import { debounce, fill, h, toast } from './dom.ts';
 import type { LeonidaMap, MapStyle } from './map.ts';
 import { fmtDuration } from '../../shared/route.ts';
+import { renderImport } from './import.ts';
+import { renderMyPin } from './mypins.ts';
 import { renderRoutePanel } from './route-panel.ts';
-import {
-  decodeStops,
-  deleteRoute,
-  encodeStops,
-  parseMode,
-  plan as planRoute,
-  saveRoute,
-  savedRoutes,
-  type Mode,
-  type Plan,
-  type Stop,
-} from './routing.ts';
+import { decodeStops, encodeStops, parseMode, plan as planRoute, type Mode, type Plan, type Stop } from './routing.ts';
 import { loadIndex, search, type Results } from './search.ts';
 import {
   defaultKinds,
@@ -30,7 +21,7 @@ import {
   type FoundFilter,
   type View,
 } from './state.ts';
-import { store } from './store.ts';
+import { store, type SyncStatus } from './store.ts';
 
 type Snap = 'peek' | 'half' | 'full';
 
@@ -62,7 +53,11 @@ class App {
   private snap: Snap = 'peek';
 
   // Route planning
-  private panelView: 'home' | 'route' = 'home';
+  private panelView: 'home' | 'route' | 'import' = 'home';
+  /** Waiting for a tap on the map to drop one of the user's own pins. */
+  private pickingPin = false;
+  /** Store versions this view last drew (see store.versions). */
+  private seen = { ...store.versions };
   private stops: Stop[] = [];
   private mode: Mode = 'drive';
   private plan: Plan | null = null;
@@ -90,7 +85,7 @@ class App {
     const params = new URLSearchParams(location.search);
     this.mode = parseMode(params.get('mode'));
     const savedId = params.get('route');
-    const saved = savedId ? savedRoutes().find((r) => r.id === savedId) : undefined;
+    const saved = savedId ? store.routes().find((r) => r.id === savedId) : undefined;
     if (saved) {
       this.stops = saved.stops;
       this.mode = saved.mode;
@@ -117,6 +112,7 @@ class App {
       data,
       {
         onPin: (i) => this.select(i, { fly: false }),
+        onMyPin: (id) => this.openMyPin(id),
         onBackground: (x, y) => this.onBackground(x, y),
         onMove: (v) => {
           this.view = v;
@@ -133,6 +129,7 @@ class App {
 
     void this.map.whenReady().then(async () => {
       this.applyFilters();
+      this.map.setMyPins(store.pins());
       if (url.ids.length) {
         this.highlighted = url.ids.map((id) => data.index.get(id)!);
         this.map.select(this.highlighted);
@@ -150,9 +147,11 @@ class App {
         if (d && !url.view && !linked.length) this.map.fit(d.rings.flat(), this.padding());
       }
       document.body.classList.add('map-ready');
+      store.start();
     });
 
-    store.subscribe(() => this.refreshCounts());
+    // After the current handler, so a change made here can mark itself seen first.
+    store.subscribe(() => queueMicrotask(() => this.onStoreChange()));
     this.render();
     if (this.q) {
       this.input.value = this.q;
@@ -290,7 +289,108 @@ class App {
     if (this.selected !== null && isMobile()) this.renderMobileDetail();
     else if (this.q) void this.runSearch();
     else if (this.panelView === 'route') this.renderRoute();
+    else if (this.panelView === 'import') this.renderImportView();
     else this.renderHome();
+  }
+
+  // --- Sync
+
+  private onStoreChange() {
+    const v = store.versions;
+    if (v.found !== this.seen.found) this.applyFilters();
+    if (v.pins !== this.seen.pins) this.map.setMyPins(store.pins());
+    const routesChanged = v.routes !== this.seen.routes;
+    // Notes don't show in the panel, so typing one doesn't redraw it.
+    const panelChanged = v.found !== this.seen.found || v.pins !== this.seen.pins || routesChanged;
+    this.seen = { ...v };
+    if (this.q || (this.selected !== null && isMobile())) return;
+    if (this.panelView === 'home' && panelChanged) this.renderHome();
+    else if (this.panelView === 'route' && routesChanged) this.renderRoute();
+    else this.updateSyncLine();
+  }
+
+  private syncText(s: SyncStatus): string {
+    const unsent = store.unsent();
+    switch (s) {
+      case 'synced':
+        return 'synced';
+      case 'saving':
+        return 'saving…';
+      case 'offline':
+        return `offline${unsent ? `: ${unsent} change${unsent === 1 ? '' : 's'} will sync` : ''}`;
+      case 'local':
+        return 'saved on this device (no server)';
+      case 'signed-out':
+        return 'signed out: reload to sign in';
+      case 'error':
+        return `can't reach the server${unsent ? `: ${unsent} change${unsent === 1 ? '' : 's'} waiting` : ''}`;
+      default:
+        return 'connecting…';
+    }
+  }
+
+  private updateSyncLine() {
+    const el = this.viewEl.querySelector('.sync-state');
+    if (el) {
+      el.textContent = ` · ${this.syncText(store.status)}`;
+      el.className = `sync-state small ${store.status}`;
+    }
+  }
+
+  // --- Own pins and import
+
+  private openMyPin(id: string, focusLabel = false) {
+    const pin = store.pin(id);
+    if (!pin) return;
+    this.closeDetail();
+    const card = renderMyPin(
+      id,
+      {
+        onRouteHere: (pid) => void this.routeHereStop(this.pinStop(pid)),
+        onAddToRoute: (pid) => void this.addStopValue(this.pinStop(pid)),
+        onDelete: (pid) => {
+          const before = store.pin(pid);
+          store.deletePin(pid);
+          this.map.closePopup();
+          if (before) toast(`Deleted “${before.label}”`, { label: 'Undo', run: () => store.savePin(before) });
+        },
+        onClose: () => this.map.closePopup(),
+      },
+      focusLabel,
+    );
+    this.map.openPopupAt(pin.x, pin.y, card);
+  }
+
+  private pinStop(id: string): Stop {
+    const p = store.pin(id)!;
+    return { id: null, x: p.x, y: p.y, name: p.label };
+  }
+
+  private showImport() {
+    this.panelView = 'import';
+    if (this.q) this.clearSearch();
+    this.renderImportView();
+    if (isMobile()) this.setSnap('full');
+  }
+
+  private renderImportView() {
+    this.viewEl.replaceChildren(
+      renderImport({
+        data: this.data,
+        isFound: (id) => store.isFound(id),
+        onImport: (indexes) => {
+          const ids = indexes.map((i) => this.data.pins.ids[i]!).filter((id) => !store.isFound(id));
+          store.setFound(ids, true);
+          this.panelView = 'home';
+          this.renderHome();
+          toast(`Marked ${ids.length} found`, { label: 'Undo', run: () => store.setFound(ids, false) });
+        },
+        onClose: () => {
+          this.panelView = 'home';
+          this.renderHome();
+        },
+      }),
+    );
   }
 
   private renderHome() {
@@ -354,8 +454,8 @@ class App {
           { class: 'muted small' },
           this.plan && this.stops.length > 1
             ? fmtKm(this.plan.metres)
-            : savedRoutes().length
-              ? `${savedRoutes().length} saved`
+            : store.routes().length
+              ? `${store.routes().length} saved`
               : '',
         ),
       ),
@@ -364,7 +464,29 @@ class App {
         { class: 'progress' },
         h('strong', null, `${totalFound}`),
         h('span', null, ` of ${pins.meta.count} found`),
-        h('span', { class: 'muted small' }, ' · saved on this device until sync arrives'),
+        h('span', { class: `sync-state small ${store.status}` }, ` · ${this.syncText(store.status)}`),
+      ),
+      h(
+        'div',
+        { class: 'row home-tools' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `chip${this.pickingPin ? ' is-on' : ''}`,
+            'aria-pressed': String(this.pickingPin),
+            onclick: () => {
+              this.pickingPin = !this.pickingPin;
+              if (this.pickingPin) {
+                toast('Tap the map to drop your pin');
+                if (isMobile()) this.setSnap('peek');
+              }
+              this.renderHome();
+            },
+          },
+          `★ Drop a pin${store.pins().length ? ` (${store.pins().length})` : ''}`,
+        ),
+        h('button', { type: 'button', class: 'chip', onclick: () => this.showImport() }, '⇪ Import progress'),
       ),
       h(
         'section',
@@ -708,6 +830,7 @@ class App {
   }
 
   private onFoundChange(i: number, found: boolean) {
+    this.seen.found = store.versions.found; // drawn just below, no full redraw needed
     this.map.setFound(i, found);
     if (this.filters.found !== 'all') this.applyFilters();
     toast(found ? 'Marked found' : 'Marked not found', {
@@ -722,6 +845,15 @@ class App {
   }
 
   private onBackground(x: number, y: number) {
+    if (this.pickingPin) {
+      this.pickingPin = false;
+      const pin = store.savePin({ x, y, label: `My pin ${store.pins().length + 1}` });
+      this.seen.pins = store.versions.pins;
+      this.map.setMyPins(store.pins());
+      if (this.panelView === 'home') this.renderHome();
+      this.openMyPin(pin.id, true);
+      return;
+    }
     if (this.pickingPoint) {
       this.pickingPoint = false;
       this.pointCount++;
@@ -772,9 +904,13 @@ class App {
   }
 
   private async routeHere(i: number) {
-    const dest = await this.stopFor(i);
     this.closeDetail();
-    if (this.stops.length && this.stops[0]!.id !== dest.id) {
+    await this.routeHereStop(await this.stopFor(i));
+  }
+
+  private async routeHereStop(dest: Stop) {
+    this.map.closePopup();
+    if (this.stops.length && (this.stops[0]!.id !== dest.id || this.stops[0]!.name !== dest.name)) {
       // Keep the current start, go straight here.
       this.stops = [this.stops[0]!, dest];
     } else {
@@ -788,14 +924,18 @@ class App {
   }
 
   private async addStop(i: number) {
-    const stop = await this.stopFor(i);
-    if (this.stops.some((s) => s.id === stop.id)) {
+    if (this.selected === i) this.closeDetail();
+    await this.addStopValue(await this.stopFor(i));
+  }
+
+  private async addStopValue(stop: Stop) {
+    if (this.stops.some((s) => (stop.id ? s.id === stop.id : s.x === stop.x && s.y === stop.y))) {
       toast(`${stop.name} is already on the route`);
       return;
     }
+    this.map.closePopup();
     this.stops.push(stop);
     this.startWanted = false;
-    if (this.selected === i) this.closeDetail();
     if (this.q) this.clearSearch();
     toast(`Added ${stop.name} as stop ${this.stops.length}`);
     this.showRoute();
@@ -857,7 +997,7 @@ class App {
           if (isMobile()) this.setSnap('peek');
         },
         onSave: (name) => {
-          const r = saveRoute(name, this.stops, this.mode);
+          const r = store.saveRoute(name, this.stops, this.mode);
           toast(`Saved “${r.name}”`);
           this.renderRoute();
         },
@@ -867,14 +1007,14 @@ class App {
           void this.replan({ fit: true });
         },
         onDeleteSaved: (id) => {
-          const r = savedRoutes().find((x) => x.id === id);
-          deleteRoute(id);
+          const r = store.routes().find((x) => x.id === id);
+          store.deleteRoute(id);
           this.renderRoute();
           if (r)
             toast(`Deleted “${r.name}”`, {
               label: 'Undo',
               run: () => {
-                saveRoute(r.name, r.stops, r.mode);
+                store.saveRoute(r.name, r.stops, r.mode, r.id);
                 this.renderRoute();
               },
             });
