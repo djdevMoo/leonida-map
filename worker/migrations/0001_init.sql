@@ -1,5 +1,5 @@
 -- Progress, notes, custom pins, saved routes and settings for one user.
--- Location ids are upstream `id`s and are permanent keys (see CLAUDE.md).
+-- Location ids are upstream `id`s and are permanent keys.
 
 CREATE TABLE found (
   id         TEXT PRIMARY KEY,

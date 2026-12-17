@@ -3,7 +3,6 @@ dist/
 coverage/
 pnpm-lock.yaml
 data/upstream/
-CLAUDE.md
 docs/BRIEF.md
 docs/SETUP.md
 data/report.md
