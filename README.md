@@ -67,6 +67,10 @@ It works on PC, phone and the web. Tap a place to mark it found, ask for directi
 
 The connector signs in with OAuth against the site's own passphrase, so nobody else can read or change progress.
 
+**Other chat apps:** the connector and the in-chat map follow the open MCP and MCP Apps standards, so they also work
+with ChatGPT and Codex. See [docs/CHATGPT.md](docs/CHATGPT.md) for setup. Coding agents working on the repo should
+read [AGENTS.md](AGENTS.md).
+
 ## How it's built
 
 | Part        | What                                                                                                                                           |
